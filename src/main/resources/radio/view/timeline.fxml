@@ -1,3 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="radio.controller.TimelineController"/>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="radio.controller.TimelineController"
+      spacing="12">
+    <padding>
+        <Insets top="16" right="16" bottom="16" left="16"/>
+    </padding>
+    <Label fx:id="elapsedTimeLabel" text="Elapsed scan time: 00:00:00.000"/>
+    <TableView fx:id="detectionTable" VBox.vgrow="ALWAYS">
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+        </columnResizePolicy>
+        <columns>
+            <TableColumn fx:id="itemIdColumn" text="Item ID" prefWidth="90"/>
+            <TableColumn fx:id="startColumn" text="Start" prefWidth="110"/>
+            <TableColumn fx:id="endColumn" text="End" prefWidth="110"/>
+            <TableColumn fx:id="confidenceColumn" text="Confidence" prefWidth="100"/>
+        </columns>
+        <placeholder>
+            <Label text="No detections yet"/>
+        </placeholder>
+    </TableView>
+</VBox>
