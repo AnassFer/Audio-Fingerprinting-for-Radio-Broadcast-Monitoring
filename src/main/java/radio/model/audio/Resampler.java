@@ -28,6 +28,7 @@ public class Resampler implements AudioSource {
 
     @Override
     public int readSamples(double[] destination) throws IOException {
+        if (destination.length == 0) {
             return 0;
         }
         if (inputRate == outputRate) {
