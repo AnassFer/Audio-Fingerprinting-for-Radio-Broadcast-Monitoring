@@ -26,4 +26,5 @@
             <Label text="No detections yet"/>
         </placeholder>
     </TableView>
+    <Label fx:id="scanStatusLabel" wrapText="true"/>
 </VBox>

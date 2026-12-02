@@ -1,7 +1,6 @@
 package radio.app;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Instant;
 
 import javafx.application.Application;
@@ -13,6 +12,8 @@ import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import radio.controller.TimelineController;
+import radio.model.application.RadioMonitoringFacade;
+import radio.model.audio.AudioSource;
 import radio.model.domain.Detection;
 import radio.model.domain.Recording;
 import radio.model.monitoring.RecordingScanner;
@@ -28,11 +29,11 @@ public class TimelineDemo extends Application {
         Parent timeline = loader.load();
         TimelineController controller = loader.getController();
 
+        var recording = new Recording(1, null, Instant.EPOCH);
+        RadioMonitoringFacade facade = createSampleFacade();
         var runSampleButton = new Button("Run sample scan");
-        runSampleButton.setOnAction(event -> {
-            runSampleButton.setDisable(true);
-            Thread.startVirtualThread(() -> runSampleScan(controller));
-        });
+        runSampleButton.disableProperty().bind(controller.scanningProperty());
+        runSampleButton.setOnAction(event -> controller.startScan(facade, recording));
 
         var content = new BorderPane(timeline);
         content.setBottom(runSampleButton);
@@ -42,16 +43,25 @@ public class TimelineDemo extends Application {
         stage.show();
     }
 
-    private static void runSampleScan(TimelineController controller) {
-        var recording = new Recording(1, null, Instant.EPOCH);
+    private static RadioMonitoringFacade createSampleFacade() {
         RecordingScanner scanner = (input, source, listener) -> {
             listener.onProgress(5_000);
             listener.onDetection(new Detection(input.id(), 42, 2_000, 4_000, 0.95));
         };
-        try {
-            scanner.scan(recording, null, controller);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Sample scan failed", exception);
-        }
+        return new RadioMonitoringFacade(scanner, recording -> new AudioSource() {
+            @Override
+            public int sampleRate() {
+                return 8_000;
+            }
+
+            @Override
+            public int readSamples(double[] destination) {
+                return destination.length == 0 ? 0 : -1;
+            }
+
+            @Override
+            public void close() {
+            }
+        });
     }
 }
