@@ -1,6 +1,30 @@
 package radio.model.audio;
 
 public class Radix2FFT {
+    public static void transform(double[] real, double[] imaginary) {
+        bitReverse(real, imaginary);
+
+        for (int halfSize = 1; halfSize < real.length; halfSize *= 2) {
+            int blockSize = 2 * halfSize;
+            for (int offset = 0; offset < halfSize; offset++) {
+                double angle = -2 * Math.PI * offset / blockSize;
+                double cosine = Math.cos(angle);
+                double sine = Math.sin(angle);
+
+                for (int first = offset; first < real.length; first += blockSize) {
+                    int second = first + halfSize;
+                    double rotatedReal = real[second] * cosine - imaginary[second] * sine;
+                    double rotatedImaginary = real[second] * sine + imaginary[second] * cosine;
+
+                    real[second] = real[first] - rotatedReal;
+                    imaginary[second] = imaginary[first] - rotatedImaginary;
+                    real[first] += rotatedReal;
+                    imaginary[first] += rotatedImaginary;
+                }
+            }
+        }
+    }
+
     static void bitReverse(double[] real, double[] imaginary) {
         if (real == imaginary || real.length != imaginary.length) {
             throw new IllegalArgumentException("Use separate real and imaginary arrays of the same length");

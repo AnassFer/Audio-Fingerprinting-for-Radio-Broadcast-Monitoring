@@ -9,6 +9,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class Radix2FFTTest {
+    private static final double TOLERANCE = 0.000000001;
+
+    @Test
+    void matchesADirectDft() {
+        double[] real = {1, -2, 3, 4, -1, 0, 2, 5};
+        double[] imaginary = {0, 1, -1, 2, 0, -2, 1, 0};
+        double[] expectedReal = new double[real.length];
+        double[] expectedImaginary = new double[real.length];
+        directDft(real, imaginary, expectedReal, expectedImaginary);
+
+        Radix2FFT.transform(real, imaginary);
+
+        assertArrayEquals(expectedReal, real, TOLERANCE);
+        assertArrayEquals(expectedImaginary, imaginary, TOLERANCE);
+    }
+
+    @Test
+    void findsTheFrequencyOfASineWave() {
+        int size = 1_024;
+        int bin = 64;
+        double[] real = sineWave(size, bin);
+        double[] imaginary = new double[size];
+
+        Radix2FFT.transform(real, imaginary);
+
+        assertEquals(0.0, real[bin], TOLERANCE);
+        assertEquals(-size / 2.0, imaginary[bin], TOLERANCE);
+        assertEquals(size / 2.0, imaginary[size - bin], TOLERANCE);
+        assertEquals(0.0, imaginary[bin + 1], TOLERANCE);
+    }
+
     @Test
     void reordersRealAndImaginaryValuesTogether() {
         double[] real = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -53,5 +84,26 @@ class Radix2FFTTest {
         double[] values = new double[4];
 
         assertThrows(IllegalArgumentException.class, () -> Radix2FFT.bitReverse(values, values));
+    }
+
+    private static void directDft(double[] real, double[] imaginary,
+                                  double[] expectedReal, double[] expectedImaginary) {
+        for (int bin = 0; bin < real.length; bin++) {
+            for (int sample = 0; sample < real.length; sample++) {
+                double angle = -2 * Math.PI * bin * sample / real.length;
+                double cosine = Math.cos(angle);
+                double sine = Math.sin(angle);
+                expectedReal[bin] += real[sample] * cosine - imaginary[sample] * sine;
+                expectedImaginary[bin] += real[sample] * sine + imaginary[sample] * cosine;
+            }
+        }
+    }
+
+    private static double[] sineWave(int size, int bin) {
+        double[] samples = new double[size];
+        for (int i = 0; i < size; i++) {
+            samples[i] = Math.sin(2 * Math.PI * bin * i / size);
+        }
+        return samples;
     }
 }
