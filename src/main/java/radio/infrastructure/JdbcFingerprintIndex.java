@@ -29,9 +29,9 @@ public class JdbcFingerprintIndex implements FingerprintIndex {
 
         String placeholders = String.join(", ", Collections.nCopies(values.size(), "?"));
         String sql = """
-                SELECT fingerprint_value, item_id, frame_index
+                SELECT fingerprint, item_id, frame_index
                 FROM sub_fingerprints
-                WHERE fingerprint_value IN (%s)
+                WHERE fingerprint IN (%s)
                 ORDER BY item_id, frame_index
                 """.formatted(placeholders);
 
@@ -48,7 +48,7 @@ public class JdbcFingerprintIndex implements FingerprintIndex {
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) {
                     hits.add(new IndexHit(
-                            (int) rows.getLong("fingerprint_value"),
+                            (int) rows.getLong("fingerprint"),
                             rows.getLong("item_id"),
                             rows.getLong("frame_index")
                     ));
@@ -70,7 +70,7 @@ public class JdbcFingerprintIndex implements FingerprintIndex {
         }
 
         String sql = """
-                SELECT fingerprint_value
+                SELECT fingerprint
                 FROM sub_fingerprints
                 WHERE item_id = ? AND frame_index >= ?
                 ORDER BY frame_index
@@ -103,7 +103,7 @@ public class JdbcFingerprintIndex implements FingerprintIndex {
             if (size == values.length) {
                 values = Arrays.copyOf(values, size * 2);
             }
-            values[size++] = (int) rows.getLong("fingerprint_value");
+            values[size++] = (int) rows.getLong("fingerprint");
         }
         return Arrays.copyOf(values, size);
     }

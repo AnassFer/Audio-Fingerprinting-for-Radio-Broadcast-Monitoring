@@ -1,4 +1,4 @@
-CREATE TABLE reference_item (
+CREATE TABLE reference_items (
     id          BIGINT       NOT NULL,
     title       VARCHAR(255) NOT NULL,
     type        ENUM('SONG', 'ADVERT', 'JINGLE') NOT NULL,
@@ -10,7 +10,7 @@ CREATE TABLE reference_item (
 ) ENGINE = InnoDB;
 
 
-CREATE TABLE sub_fingerprint (
+CREATE TABLE sub_fingerprints (
     item_id      BIGINT       NOT NULL,
     frame_index  BIGINT       NOT NULL,
     fingerprint  INT UNSIGNED NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE sub_fingerprint (
     PRIMARY KEY (item_id, frame_index),
     INDEX idx_sub_fingerprint_value (fingerprint),
     CONSTRAINT fk_sub_fingerprint_item
-        FOREIGN KEY (item_id) REFERENCES reference_item (id)
+        FOREIGN KEY (item_id) REFERENCES reference_items (id)
         ON DELETE CASCADE,
     CHECK (frame_index >= 1)
 ) ENGINE = InnoDB;
