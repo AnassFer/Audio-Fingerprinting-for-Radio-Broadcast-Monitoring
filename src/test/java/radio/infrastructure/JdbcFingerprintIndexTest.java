@@ -7,6 +7,14 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import radio.model.monitoring.IndexHit;
+import radio.model.domain.ContentType;
+import radio.model.domain.FingerprintFrame;
+import radio.model.domain.ReferenceItem;
+
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
 import java.sql.Statement;
@@ -25,6 +33,7 @@ class JdbcFingerprintIndexTest {
             .withInitScript("db/migration/V001__create_reference_library.sql");
 
     static JdbcFingerprintIndex index;
+    static JdbcReferenceRepository references;
 
     @BeforeAll
     static void setUp() throws Exception {
@@ -34,6 +43,7 @@ class JdbcFingerprintIndexTest {
         dataSource.setPassword(mysql.getPassword());
 
         index = new JdbcFingerprintIndex(dataSource);
+        references = new JdbcReferenceRepository(dataSource);
 
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
@@ -87,4 +97,48 @@ class JdbcFingerprintIndexTest {
         assertEquals(List.of(new IndexHit(-1, 9L, 2L)), index.lookup(Set.of(-1)));
         assertArrayEquals(new int[]{-1}, index.readBlock(9L, 2L, 1));
     }
+
+
+    // Testing references against fingerprint indexing
+
+    // HELPER: Creates random sequence of 32 bits
+    private static FingerprintFrame frame(long index, int bits) {
+        return new FingerprintFrame(index, bits, Collections.nCopies(32, 1.0));
+    }
+
+    @Test
+    void savesAdvertAndReadsBackItsFingerprints() {
+        ReferenceItem advert = new ReferenceItem(
+                12L, "Campus Radio Advert", ContentType.ADVERT, "Campus Radio", 30_000L
+        );
+
+        references.saveWithFingerprints(advert, List.of(
+                frame(1, 42),
+                frame(2, -1),
+                frame(3, 18)
+        ));
+
+        assertEquals(advert, references.findById(12L).orElseThrow());
+        assertArrayEquals(new int[]{42, -1, 18}, index.readBlock(12L, 1L, 3));
+    }
+
+    @Test
+    void rollsBackAdvertWhenTwoFramesHaveTheSameIndex() {
+        ReferenceItem advert = new ReferenceItem(
+                13L, "Duplicate Frame Test", ContentType.ADVERT, "Campus Radio", 10_000L
+        );
+
+        // The primary key (item_id, frame_index) makes the second frame fail.
+        assertThrows(IllegalStateException.class, () ->
+                references.saveWithFingerprints(advert, List.of(
+                        frame(1, 42),
+                        frame(1, 91)
+                ))
+        );
+
+        assertTrue(references.findById(13L).isEmpty());
+        assertArrayEquals(new int[0], index.readBlock(13L, 1L, 2));
+    }
+
+
 }
