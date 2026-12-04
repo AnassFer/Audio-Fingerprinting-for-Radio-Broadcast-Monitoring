@@ -24,7 +24,11 @@ public class EvaluationService {
     }
 
     public EvaluationResult evaluate(TestBroadcast broadcast, List<Detection> detections) {
-        List<ExpectedPlay> plays = broadcast.expectedPlays();
+        return evaluate(broadcast.expectedPlays(), detections);
+    }
+
+    public EvaluationResult evaluate(List<ExpectedPlay> expectedPlays, List<Detection> detections) {
+        List<ExpectedPlay> plays = List.copyOf(expectedPlays);
         List<Detection> observed = List.copyOf(detections);
         List<List<MatchCandidate>> candidatesByDetection = new ArrayList<>(observed.size());
         List<Integer> detectionOrder = new ArrayList<>();
