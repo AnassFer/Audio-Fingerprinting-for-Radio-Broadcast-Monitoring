@@ -8,7 +8,7 @@ import radio.model.domain.Detection;
 
 public class DetectionMerger {
 
-    private static final long FRAME_HOP_MS = 16;
+    static final long FRAME_HOP_MS = 16;
     private static final long MAX_TIMESTAMP_FRAME = Long.MAX_VALUE / FRAME_HOP_MS;
 
     private final long recordingId;
