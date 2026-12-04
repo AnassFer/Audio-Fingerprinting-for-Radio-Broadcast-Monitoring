@@ -1,6 +1,7 @@
 package radio.infrastructure;
 
 import com.mysql.cj.jdbc.MysqlDataSource;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.MySQLContainer;
@@ -13,16 +14,12 @@ import radio.model.domain.ReferenceItem;
 
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 @Testcontainers
 class JdbcFingerprintIndexTest {
@@ -30,7 +27,9 @@ class JdbcFingerprintIndexTest {
     @Container
     static final MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0")
             .withDatabaseName("radio_test")
-            .withInitScript("db/migration/V001__create_reference_library.sql");
+            .withInitScripts(
+                    "db/migration/V001__create_reference_library.sql",
+                    "db/migration/V002__create_recordings_and_detections.sql");
 
     static JdbcFingerprintIndex index;
     static JdbcReferenceRepository references;
@@ -140,5 +139,41 @@ class JdbcFingerprintIndexTest {
         assertArrayEquals(new int[0], index.readBlock(13L, 1L, 2));
     }
 
+    @Test
+    void storesTwoPlaysOfTheSameAdvertInOneRecording() throws Exception {
+        try (Connection connection = mysql.createConnection("");
+             Statement statement = connection.createStatement()) {
+
+            statement.executeUpdate("""
+                INSERT INTO recordings (id, audio_path, started_at)
+                VALUES (101, 'morning-radio.wav', '2026-12-04 08:00:00')
+                """);
+
+            statement.executeUpdate("""
+                INSERT INTO detections
+                    (recording_id, item_id, start_ms, end_ms, confidence)
+                VALUES
+                    (101, 7, 70000, 100000, 0.96),
+                    (101, 7, 10000,  40000, 0.98)
+                """);
+
+            try (var rows = statement.executeQuery("""
+                SELECT start_ms, end_ms
+                FROM detections
+                WHERE recording_id = 101 AND item_id = 7
+                ORDER BY start_ms
+                """)) {
+                assertTrue(rows.next());
+                assertEquals(10_000L, rows.getLong("start_ms"));
+                assertEquals(40_000L, rows.getLong("end_ms"));
+
+                assertTrue(rows.next());
+                assertEquals(70_000L, rows.getLong("start_ms"));
+                assertEquals(100_000L, rows.getLong("end_ms"));
+
+                assertFalse(rows.next());
+            }
+        }
+    }
 
 }
