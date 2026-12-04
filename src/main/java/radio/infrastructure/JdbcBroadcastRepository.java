@@ -1,23 +1,93 @@
 package radio.infrastructure;
 
-import java.util.List;
 import radio.model.domain.Detection;
 import radio.model.domain.Recording;
 import radio.persistence.BroadcastRepository;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
+
 public class JdbcBroadcastRepository implements BroadcastRepository {
+    private final DataSource dataSource;
+
+    public JdbcBroadcastRepository(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
     @Override
     public void saveRecording(Recording recording) {
-        throw new UnsupportedOperationException("JdbcBroadcastRepository is awaiting implementation");
+        String sql = """
+                INSERT INTO recordings (id, audio_path, started_at)
+                VALUES (?, ?, ?)
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, recording.id());
+            statement.setString(2, recording.audioPath().toString());
+            statement.setTimestamp(3, Timestamp.from(recording.startedAt()));
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not save recording " + recording.id(), e);
+        }
     }
 
     @Override
     public void saveDetection(Detection detection) {
-        throw new UnsupportedOperationException("JdbcBroadcastRepository is awaiting implementation");
+        String sql = """
+                INSERT INTO detections (recording_id, item_id, start_ms, end_ms, confidence)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, detection.recordingId());
+            statement.setLong(2, detection.itemId());
+            statement.setLong(3, detection.startMs());
+            statement.setLong(4, detection.endMs());
+            statement.setDouble(5, detection.confidence());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not save detection for recording " + detection.recordingId(), e);
+        }
     }
 
     @Override
     public List<Detection> findDetections(long recordingId) {
-        throw new UnsupportedOperationException("JdbcBroadcastRepository is awaiting implementation");
+        String sql = """
+                SELECT recording_id, item_id, start_ms, end_ms, confidence
+                FROM detections
+                WHERE recording_id = ?
+                ORDER BY start_ms, id
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, recordingId);
+
+            List<Detection> detections = new ArrayList<>();
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    detections.add(new Detection(
+                            rows.getLong("recording_id"),
+                            rows.getLong("item_id"),
+                            rows.getLong("start_ms"),
+                            rows.getLong("end_ms"),
+                            rows.getDouble("confidence")
+                    ));
+                }
+            }
+            return detections;
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not read detections for recording " + recordingId, e);
+        }
     }
 }

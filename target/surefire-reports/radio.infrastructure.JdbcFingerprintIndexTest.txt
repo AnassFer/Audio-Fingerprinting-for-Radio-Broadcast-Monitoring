@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: radio.infrastructure.JdbcFingerprintIndexTest
 -------------------------------------------------------------------------------
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.39 s -- in radio.infrastructure.JdbcFingerprintIndexTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.66 s -- in radio.infrastructure.JdbcFingerprintIndexTest

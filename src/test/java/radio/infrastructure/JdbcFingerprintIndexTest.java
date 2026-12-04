@@ -11,6 +11,11 @@ import radio.model.monitoring.IndexHit;
 import radio.model.domain.ContentType;
 import radio.model.domain.FingerprintFrame;
 import radio.model.domain.ReferenceItem;
+import radio.model.domain.Detection;
+import radio.model.domain.Recording;
+
+import java.nio.file.Path;
+import java.time.Instant;
 
 import java.util.Collections;
 
@@ -33,6 +38,7 @@ class JdbcFingerprintIndexTest {
 
     static JdbcFingerprintIndex index;
     static JdbcReferenceRepository references;
+    static JdbcBroadcastRepository broadcasts;
 
     @BeforeAll
     static void setUp() throws Exception {
@@ -43,6 +49,7 @@ class JdbcFingerprintIndexTest {
 
         index = new JdbcFingerprintIndex(dataSource);
         references = new JdbcReferenceRepository(dataSource);
+        broadcasts = new JdbcBroadcastRepository(dataSource);
 
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
@@ -174,6 +181,31 @@ class JdbcFingerprintIndexTest {
                 assertFalse(rows.next());
             }
         }
+    }
+
+    @Test
+    void readsOnlyTheRequestedRecordingsDetectionsInTimelineOrder() {
+        Recording morning = new Recording(
+                201L, Path.of("morning.wav"), Instant.parse("2026-12-04T08:00:00Z")
+        );
+        Recording evening = new Recording(
+                202L, Path.of("evening.wav"), Instant.parse("2026-12-04T18:00:00Z")
+        );
+
+        broadcasts.saveRecording(morning);
+        broadcasts.saveRecording(evening);
+        assertEquals(List.of(), broadcasts.findDetections(morning.id()));
+
+        Detection firstPlay = new Detection(morning.id(), 7L, 10_000L, 40_000L, 0.98);
+        Detection secondPlay = new Detection(morning.id(), 7L, 70_000L, 100_000L, 0.96);
+        Detection eveningPlay = new Detection(evening.id(), 7L, 5_000L, 35_000L, 0.95);
+
+        broadcasts.saveDetection(secondPlay);
+        broadcasts.saveDetection(eveningPlay);
+        broadcasts.saveDetection(firstPlay);
+
+        assertEquals(List.of(firstPlay, secondPlay), broadcasts.findDetections(morning.id()));
+        assertEquals(List.of(eveningPlay), broadcasts.findDetections(evening.id()));
     }
 
 }
