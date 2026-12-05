@@ -1,0 +1,373 @@
+.monitor-workspace {
+    -monitor-background: #1a1a1a;
+    -monitor-surface: #222222;
+    -monitor-border: #333333;
+    -monitor-text: #f0f0f0;
+    -monitor-muted: #9e9e9e;
+    -monitor-accent: #2b6194;
+    -monitor-accent-text: #3b82f6;
+    -monitor-hover: #333333;
+    -monitor-selection: #141414;
+    -monitor-focus: #93c5fd;
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-base: -monitor-surface;
+    -fx-background-color: -monitor-background;
+    -fx-control-inner-background: -monitor-surface;
+    -fx-accent: -monitor-accent;
+    -fx-focus-color: -monitor-focus;
+    -fx-faint-focus-color: rgba(147, 197, 253, 0.18);
+}
+
+.monitor-navigation {
+    -fx-pref-width: 188;
+    -fx-padding: 14 7 14 7;
+    -fx-background-color: #202020;
+    -fx-border-color: -monitor-border;
+    -fx-border-width: 0 1 0 0;
+}
+
+.app-title {
+    -fx-padding: 3 0 18 8;
+    -fx-text-fill: -monitor-text;
+    -fx-font-size: 15px;
+    -fx-font-weight: 600;
+}
+
+.mode-label {
+    -fx-padding: 0 0 0 9;
+    -fx-text-fill: -monitor-muted;
+}
+
+.navigation-button {
+    -fx-alignment: center-left;
+    -fx-padding: 9 12;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 2;
+    -fx-border-radius: 4;
+    -fx-text-fill: -monitor-text;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.navigation-button:hover {
+    -fx-background-color: -monitor-hover;
+}
+
+.navigation-button:focused {
+    -fx-border-color: -monitor-focus;
+}
+
+.navigation-button:selected {
+    -fx-background-color: -monitor-selection;
+    -fx-text-fill: -monitor-text;
+}
+
+.navigation-icon {
+    -fx-font-family: "Segoe UI Symbol";
+    -fx-font-size: 15px;
+    -fx-min-width: 19;
+    -fx-text-fill: -monitor-muted;
+}
+
+.navigation-button:selected .navigation-icon {
+    -fx-text-fill: -monitor-text;
+}
+
+.navigation-button:disabled {
+    -fx-opacity: 0.64;
+}
+
+.workspace {
+    -fx-background-color: -monitor-background;
+    -fx-padding: 16 18;
+    -fx-spacing: 14;
+}
+
+.timeline-workspace {
+    -fx-padding: 9 10 9 10;
+    -fx-spacing: 8;
+}
+
+.transport-bar {
+    -fx-padding: 6 8;
+    -fx-background-color: #262626;
+    -fx-background-radius: 3;
+    -fx-border-color: -monitor-border;
+    -fx-border-radius: 3;
+}
+
+.transport-action,
+.zoom-action,
+.panel-action,
+.toolbar-options {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-padding: 3 6;
+    -fx-text-fill: -monitor-text;
+    -fx-cursor: hand;
+}
+
+.transport-action,
+.transport-icon {
+    -fx-font-family: "Segoe UI Symbol";
+    -fx-font-size: 14px;
+    -fx-text-fill: -monitor-text;
+}
+
+.transport-action {
+    -fx-padding: 3 4;
+    -fx-min-width: 25;
+}
+
+.transport-icon {
+    -fx-min-width: 17;
+}
+
+.toolbar-options {
+    -fx-padding: 3 5;
+    -fx-min-width: 70;
+}
+
+.transport-action:hover,
+.zoom-action:hover,
+.panel-action:hover,
+.toolbar-options:hover {
+    -fx-background-color: #383838;
+}
+
+.transport-action:disabled {
+    -fx-opacity: 0.38;
+}
+
+.transport-action:focused,
+.zoom-action:focused,
+.panel-action:focused,
+.toolbar-options:focused {
+    -fx-background-color: #383838;
+}
+
+.toolbar-options > .label {
+    -fx-text-fill: -monitor-text;
+}
+
+.toolbar-caption {
+    -fx-font-size: 11px;
+    -fx-text-fill: -monitor-muted;
+}
+
+.timecode {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 14px;
+    -fx-text-fill: -monitor-text;
+}
+
+.timecode.muted-text {
+    -fx-text-fill: -monitor-muted;
+}
+
+.scrubber {
+    -scrub-track: #3b3b3b;
+}
+
+.slider.scrubber .track {
+    -fx-background-color: -scrub-track;
+}
+
+.slider.scrubber .thumb,
+.slider.volume-slider .thumb {
+    -fx-background-color: #bdbdbd;
+    -fx-padding: 4;
+}
+
+.page-title,
+.source-label {
+    -fx-text-fill: -monitor-text;
+    -fx-font-weight: 600;
+}
+
+.page-title {
+    -fx-font-size: 20px;
+}
+
+.elapsed-time,
+.zoom-value {
+    -fx-font-size: 12px;
+    -fx-text-fill: -monitor-muted;
+}
+
+.elapsed-time {
+    -fx-font-family: "Segoe UI";
+}
+
+.zoom-value {
+    -fx-font-family: "Consolas";
+}
+
+.timeline-controls,
+.monitor-status {
+    -fx-padding: 0 2;
+}
+
+.muted-text,
+.status-text {
+    -fx-text-fill: -monitor-muted;
+}
+
+.primary-action,
+.tool-action {
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 7 12;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.primary-action {
+    -fx-background-color: -monitor-accent;
+    -fx-border-color: transparent;
+    -fx-text-fill: white;
+}
+
+.primary-action:hover {
+    -fx-background-color: #1e40af;
+}
+
+.primary-action:pressed {
+    -fx-background-color: #1e3a8a;
+}
+
+.tool-action {
+    -fx-background-color: -monitor-surface;
+    -fx-border-color: -monitor-border;
+    -fx-text-fill: -monitor-text;
+}
+
+.tool-action:hover {
+    -fx-background-color: -monitor-hover;
+}
+
+.primary-action:focused,
+.tool-action:focused {
+    -fx-border-color: -monitor-focus;
+}
+
+.primary-action:disabled,
+.tool-action:disabled {
+    -fx-opacity: 0.55;
+}
+
+.slider .track {
+    -fx-background-color: -monitor-border;
+}
+
+.slider .thumb {
+    -fx-background-color: -monitor-accent-text;
+}
+
+.scroll-bar:horizontal {
+    -fx-background-color: -monitor-hover;
+    -fx-background-radius: 4;
+}
+
+.scroll-bar:horizontal .thumb {
+    -fx-background-color: #597184;
+    -fx-background-insets: 2;
+    -fx-background-radius: 4;
+}
+
+.titled-pane {
+    -fx-text-fill: -monitor-text;
+}
+
+.titled-pane > .title,
+.titled-pane > .content {
+    -fx-background-color: -monitor-surface;
+    -fx-background-insets: 0;
+    -fx-border-color: -monitor-border;
+}
+
+.titled-pane > .title .arrow {
+    -fx-background-color: -monitor-muted;
+}
+
+.detection-table {
+    -fx-background-color: -monitor-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-fixed-cell-size: 28;
+}
+
+.detection-table:focused {
+    -fx-border-color: -monitor-focus;
+}
+
+.detection-table .column-header-background {
+    -fx-background-color: -monitor-hover;
+}
+
+.detection-table .column-header,
+.detection-table .filler {
+    -fx-background-color: transparent;
+    -fx-size: 30;
+}
+
+.detection-table .column-header .label {
+    -fx-alignment: center-left;
+    -fx-padding: 0 12;
+    -fx-text-fill: -monitor-text;
+}
+
+.detection-table .table-row-cell {
+    -fx-background-color: -monitor-surface;
+    -fx-background-insets: 0;
+}
+
+.detection-table .table-row-cell:filled:odd {
+    -fx-background-color: -monitor-background;
+}
+
+.detection-table .table-row-cell:filled:hover {
+    -fx-background-color: -monitor-hover;
+}
+
+.detection-table .table-row-cell:filled:selected {
+    -fx-background-color: -monitor-selection;
+}
+
+.detection-table .table-cell {
+    -fx-alignment: center-left;
+    -fx-padding: 0 12;
+    -fx-border-color: transparent;
+    -fx-text-fill: -monitor-text;
+}
+
+.metric-card {
+    -fx-background-color: -monitor-surface;
+    -fx-background-radius: 6;
+    -fx-border-color: -monitor-border;
+    -fx-border-radius: 6;
+    -fx-min-height: 100;
+    -fx-padding: 16 18;
+    -fx-spacing: 6;
+}
+
+.featured-metric {
+    -fx-border-color: #4b4b4b;
+}
+
+.metric-label {
+    -fx-text-fill: -monitor-muted;
+    -fx-font-weight: 600;
+}
+
+.metric-value {
+    -fx-text-fill: -monitor-text;
+    -fx-font-size: 26px;
+    -fx-font-weight: 600;
+}
