@@ -12,7 +12,8 @@
         <Insets top="16" right="16" bottom="16" left="16"/>
     </padding>
     <Label fx:id="elapsedTimeLabel" text="Elapsed scan time: 00:00:00.000"/>
-    <TableView fx:id="detectionTable" VBox.vgrow="ALWAYS">
+    <TableView fx:id="detectionTable" VBox.vgrow="ALWAYS"
+               accessibleHelp="Click a detection or press Enter to play its interval">
         <columnResizePolicy>
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
         </columnResizePolicy>
@@ -27,4 +28,5 @@
         </placeholder>
     </TableView>
     <Label fx:id="scanStatusLabel" wrapText="true"/>
+    <Label fx:id="playbackStatusLabel" wrapText="true"/>
 </VBox>

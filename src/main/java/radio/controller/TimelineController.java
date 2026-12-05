@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.function.Function;
 
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.LongProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -18,10 +19,15 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import radio.model.application.RadioMonitoringFacade;
 import radio.model.domain.Detection;
 import radio.model.domain.Recording;
@@ -31,11 +37,16 @@ public class TimelineController implements MonitorListener {
     private final LongProperty processedMs = new SimpleLongProperty();
     private final ObservableList<Detection> detections = FXCollections.observableArrayList();
     private final ReadOnlyBooleanWrapper scanning = new ReadOnlyBooleanWrapper();
+    private final BroadcastPlayer player = new BroadcastPlayer();
+    private Recording currentRecording;
+    private Task<Void> playback;
 
     @FXML
     private Label elapsedTimeLabel;
     @FXML
     private Label scanStatusLabel;
+    @FXML
+    private Label playbackStatusLabel;
     @FXML
     private TableView<Detection> detectionTable;
     @FXML
@@ -53,6 +64,8 @@ public class TimelineController implements MonitorListener {
                 processedMs.map(value -> "Elapsed scan time: " + formatTime(value.longValue())));
         scanStatusLabel.visibleProperty().bind(scanStatusLabel.textProperty().isNotEmpty());
         scanStatusLabel.managedProperty().bind(scanStatusLabel.visibleProperty());
+        playbackStatusLabel.visibleProperty().bind(playbackStatusLabel.textProperty().isNotEmpty());
+        playbackStatusLabel.managedProperty().bind(playbackStatusLabel.visibleProperty());
 
         itemIdColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().itemId()));
         startColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().startMs()));
@@ -68,6 +81,23 @@ public class TimelineController implements MonitorListener {
         SortedList<Detection> sortedDetections = new SortedList<>(detections);
         sortedDetections.comparatorProperty().bind(detectionTable.comparatorProperty());
         detectionTable.setItems(sortedDetections);
+        detectionTable.setRowFactory(table -> {
+            var row = new TableRow<Detection>();
+            row.cursorProperty().bind(Bindings.when(row.emptyProperty()).then(Cursor.DEFAULT).otherwise(Cursor.HAND));
+            row.setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1 && !row.isEmpty()) {
+                    playDetection(row.getItem());
+                }
+            });
+            return row;
+        });
+        detectionTable.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            Detection selected = detectionTable.getSelectionModel().getSelectedItem();
+            if (event.getCode() == KeyCode.ENTER && selected != null) {
+                playDetection(selected);
+                event.consume();
+            }
+        });
     }
 
     public void startScan(RadioMonitoringFacade facade, Recording recording) {
@@ -75,6 +105,8 @@ public class TimelineController implements MonitorListener {
             return;
         }
 
+        stopPlayback();
+        currentRecording = recording;
         scanning.set(true);
         processedMs.set(0);
         detections.clear();
@@ -103,6 +135,50 @@ public class TimelineController implements MonitorListener {
 
     public ReadOnlyBooleanProperty scanningProperty() {
         return scanning.getReadOnlyProperty();
+    }
+
+    private void playDetection(Detection detection) {
+        stopPlayback();
+        Recording recording = currentRecording;
+        if (recording == null || recording.id() != detection.recordingId() || recording.audioPath() == null) {
+            playbackStatusLabel.setText("There is no saved broadcast audio for this detection.");
+            return;
+        }
+
+        var task = new Task<Void>() {
+            @Override
+            protected Void call() throws Exception {
+                player.play(recording.audioPath(), detection.startMs(), detection.endMs(), this::isCancelled);
+                return null;
+            }
+        };
+        playback = task;
+        playbackStatusLabel.setText("Playing " + formatTime(detection.startMs())
+                + " to " + formatTime(detection.endMs()));
+        task.setOnSucceeded(event -> {
+            if (playback == task) {
+                playback = null;
+                playbackStatusLabel.setText("");
+            }
+        });
+        task.setOnFailed(event -> {
+            if (playback == task) {
+                playback = null;
+                Throwable failure = task.getException();
+                String message = failure.getMessage();
+                playbackStatusLabel.setText("Playback failed. "
+                        + (message == null || message.isBlank() ? failure.getClass().getSimpleName() : message));
+            }
+        });
+        Thread.startVirtualThread(task);
+    }
+
+    public void stopPlayback() {
+        if (playback != null) {
+            playback.cancel();
+            playback = null;
+        }
+        playbackStatusLabel.setText("");
     }
 
     @Override
