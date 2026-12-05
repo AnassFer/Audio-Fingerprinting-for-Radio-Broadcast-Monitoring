@@ -3,6 +3,7 @@ package radio.model.audio;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LongSummaryStatistics;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -45,6 +46,20 @@ class FingerprintExtractorTest {
 
         assertFalse(expected.isEmpty());
         assertEquals(expected, actual);
+    }
+
+    @Test
+    void emitsFingerprintsBeforeALongStreamEnds() throws IOException {
+        int sampleRate = 48_000;
+        int sampleCount = 60 * sampleRate;
+        ToneSource source = new ToneSource(sampleCount, sampleRate, 257);
+        LongSummaryStatistics samplesReadAtEmission = new LongSummaryStatistics();
+
+        new FingerprintExtractor().extract(source, frame -> samplesReadAtEmission.accept(source.position));
+
+        assertEquals(3_742L, samplesReadAtEmission.getCount());
+        assertTrue(samplesReadAtEmission.getMin() < sampleCount);
+        assertEquals(sampleCount, source.position);
     }
 
     @Test
