@@ -1,3 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="radio.controller.LibraryController"/>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="radio.controller.LibraryController"
+      styleClass="workspace">
+    <Label text="Reference Library" styleClass="page-title"/>
+    <GridPane hgap="14" vgap="12" maxWidth="520">
+        <columnConstraints>
+            <ColumnConstraints minWidth="92"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+
+        <Label text="Audio file" styleClass="source-label"/>
+        <HBox alignment="CENTER_LEFT" spacing="10" GridPane.columnIndex="1">
+            <Button fx:id="chooseWavButton" text="Choose WAV" onAction="#chooseWav" styleClass="tool-action"/>
+            <Label fx:id="fileNameLabel" text="No WAV selected" styleClass="muted-text" wrapText="true"/>
+        </HBox>
+
+        <Label text="Title" styleClass="source-label" GridPane.rowIndex="1"/>
+        <TextField fx:id="titleField" accessibleText="Title" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+        <Label text="Content type" styleClass="source-label" GridPane.rowIndex="2"/>
+        <ComboBox fx:id="contentTypeBox" promptText="Select a type" maxWidth="Infinity"
+                  accessibleText="Content type" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+        <Label text="Owner" styleClass="source-label" GridPane.rowIndex="3"/>
+        <TextField fx:id="ownerField" accessibleText="Owner" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+
+        <HBox alignment="CENTER_LEFT" spacing="10" GridPane.columnIndex="1" GridPane.rowIndex="4">
+            <Button fx:id="importButton" text="Import" disable="true" onAction="#importWav" styleClass="primary-action"/>
+            <ProgressIndicator fx:id="importProgress" prefWidth="18" prefHeight="18" visible="false" managed="false"
+                               accessibleText="Import in progress"/>
+        </HBox>
+        <Label fx:id="importStatusLabel" wrapText="true" styleClass="status-text"
+               GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+    </GridPane>
+</VBox>
