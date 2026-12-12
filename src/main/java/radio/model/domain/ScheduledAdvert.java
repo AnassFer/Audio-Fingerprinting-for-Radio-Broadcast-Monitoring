@@ -1,4 +1,5 @@
 package radio.model.domain;
 
-public class ScheduledAdvert {
-}
+import java.time.Instant;
+
+public record ScheduledAdvert(long itemId, Instant scheduledAt) {}

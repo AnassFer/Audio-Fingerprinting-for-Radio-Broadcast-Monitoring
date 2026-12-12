@@ -3,6 +3,7 @@ package radio.model.domain;
 import java.util.List;
 
 public record FingerprintFrame(long frameIndex, int bits, List<Double> reliability) {
+
     public FingerprintFrame {
         reliability = List.copyOf(reliability);
         if (frameIndex < 1 || reliability.size() != Integer.SIZE)
@@ -11,4 +12,5 @@ public record FingerprintFrame(long frameIndex, int bits, List<Double> reliabili
             if (!Double.isFinite(score) || score < 0)
                 throw new IllegalArgumentException("Invalid reliability score");
     }
+
 }

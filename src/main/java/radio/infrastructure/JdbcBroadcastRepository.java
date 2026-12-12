@@ -5,13 +5,16 @@ import radio.model.domain.Recording;
 import radio.persistence.BroadcastRepository;
 
 import javax.sql.DataSource;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
+import java.util.TimeZone;
 
 public class JdbcBroadcastRepository implements BroadcastRepository {
     private final DataSource dataSource;
@@ -31,7 +34,11 @@ public class JdbcBroadcastRepository implements BroadcastRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, recording.id());
             statement.setString(2, recording.audioPath().toString());
-            statement.setTimestamp(3, Timestamp.from(recording.startedAt()));
+            statement.setTimestamp(
+                    3,
+                    Timestamp.from(recording.startedAt()),
+                    Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+            );
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not save recording " + recording.id(), e);
@@ -88,6 +95,46 @@ public class JdbcBroadcastRepository implements BroadcastRepository {
         } catch (SQLException e) {
             throw new IllegalStateException(
                     "Could not read detections for recording " + recordingId, e);
+        }
+    }
+
+    @Override
+    public List<Recording> findAllRecordings() {
+
+        String sql = """
+            SELECT id, audio_path, started_at
+            FROM recordings
+            ORDER BY started_at DESC, id DESC
+            """;
+
+        List<Recording> recordings = new ArrayList<>();
+
+        Calendar utc = Calendar.getInstance(
+                TimeZone.getTimeZone("UTC")
+        );
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+
+            while (rows.next()) {
+
+                recordings.add(new Recording(
+                        rows.getLong("id"),
+                        Path.of(rows.getString("audio_path")),
+                        rows.getTimestamp(
+                                "started_at", utc
+                        ).toInstant()
+                ));
+            }
+
+            return recordings;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not retrieve recordings", e
+            );
         }
     }
 }

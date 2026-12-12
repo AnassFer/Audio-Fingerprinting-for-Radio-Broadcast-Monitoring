@@ -10,6 +10,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public class JdbcReferenceRepository implements ReferenceRepository {
@@ -70,6 +72,42 @@ public class JdbcReferenceRepository implements ReferenceRepository {
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not read reference item " + id, e);
+        }
+    }
+
+    @Override
+    public List<ReferenceItem> findAll() {
+
+        String sql = """
+            SELECT id, title, type, owner, duration_ms
+            FROM reference_items
+            ORDER BY title, id
+            """;
+
+        List<ReferenceItem> items = new ArrayList<>();
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+
+            while (rows.next()) {
+
+                items.add(new ReferenceItem(
+                        rows.getLong("id"),
+                        rows.getString("title"),
+                        ContentType.valueOf(rows.getString("type")),
+                        rows.getString("owner"),
+                        rows.getLong("duration_ms")
+                ));
+            }
+
+            return items;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not retrieve reference items", e
+            );
         }
     }
 

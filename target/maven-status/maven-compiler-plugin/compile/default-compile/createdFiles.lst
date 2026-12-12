@@ -5,9 +5,11 @@ radio\model\features\RepeatDiscoveryService.class
 radio\model\monitoring\LeastReliableBitCandidates.class
 radio\model\monitoring\MonitorListener.class
 radio\model\audio\BandEnergyCalculator.class
+radio\model\domain\MissedAdvert.class
 radio\model\domain\ContentType.class
 radio\model\domain\Recording.class
 radio\model\domain\ScheduledAdvert.class
+radio\model\domain\DailyPlayCount.class
 radio\model\monitoring\ExactCandidates.class
 radio\model\application\RadioMonitoringFacade.class
 radio\model\monitoring\BlockVerifier.class
@@ -44,6 +46,7 @@ radio\model\domain\FingerprintFrame.class
 radio\model\features\ReportService.class
 radio\infrastructure\JdbcBroadcastRepository.class
 radio\model\monitoring\BroadcastMonitor.class
+radio\model\domain\OwnerAirtime.class
 radio\model\monitoring\CandidateGenerator.class
 radio\infrastructure\JdbcReferenceRepository.class
 radio\model\domain\ReferenceItem.class
