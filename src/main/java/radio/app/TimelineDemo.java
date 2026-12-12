@@ -85,6 +85,7 @@ public class TimelineDemo extends Application {
         List<ExpectedPlay> plays = broadcast.expectedPlays();
         List<ExpectedPlay> jingles = plays.stream().filter(play -> play.itemId() == JINGLE_ID).toList();
         Parent timeline = loadTimeline(createSampleFacade(plays), recording);
+        Parent library = FXMLLoader.load(TimelineDemo.class.getResource("/radio/view/library.fxml"));
         Parent evaluation = loadEvaluation(createSampleFacade(List.of(jingles.getFirst())), recording, jingles);
         var references = new HashMap<Long, ReferenceItem>();
         for (DemoClip clip : SAMPLE_CLIPS) {
@@ -100,11 +101,16 @@ public class TimelineDemo extends Application {
 
         var navigation = new ToggleGroup();
         var timelineButton = navigationButton("Streaming Monitor", "▣", "timelineNavigation", navigation);
+        var libraryButton = navigationButton("Reference Library", "▥", "libraryNavigation", navigation);
         var evaluationButton = navigationButton("Evaluation Lab", "⚗", "evaluationNavigation", navigation);
         timelineButton.setSelected(true);
         timelineButton.setOnAction(event -> {
             timelineButton.setSelected(true);
             workspace.setCenter(timeline);
+        });
+        libraryButton.setOnAction(event -> {
+            libraryButton.setSelected(true);
+            workspace.setCenter(library);
         });
         evaluationButton.setOnAction(event -> {
             evaluationButton.setSelected(true);
@@ -118,7 +124,7 @@ public class TimelineDemo extends Application {
         var spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         var sidebar = new VBox(4, title, timelineButton,
-                unavailableView("Reference Library", "▥"), unavailableView("Repeat Discovery", "⟳"),
+                libraryButton, unavailableView("Repeat Discovery", "⟳"),
                 evaluationButton, unavailableView("Reports", "▤"), spacer, mode);
         sidebar.getStyleClass().add("monitor-navigation");
         workspace.setLeft(sidebar);
