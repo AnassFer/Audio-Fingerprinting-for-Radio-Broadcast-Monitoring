@@ -13,4 +13,5 @@ public record FingerprintFrame(long frameIndex, int bits, List<Double> reliabili
             if (!Double.isFinite(score) || score < 0)
                 throw new IllegalArgumentException("Invalid reliability score");
     }
+
 }

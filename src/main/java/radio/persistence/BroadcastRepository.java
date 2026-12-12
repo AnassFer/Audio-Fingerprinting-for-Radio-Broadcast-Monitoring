@@ -8,4 +8,5 @@ public interface BroadcastRepository {
     void saveRecording(Recording recording);
     void saveDetection(Detection detection);
     List<Detection> findDetections(long recordingId);
+    List<Recording> findAllRecordings();
 }
