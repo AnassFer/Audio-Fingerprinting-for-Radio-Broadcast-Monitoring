@@ -3,6 +3,7 @@
 <?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.MenuButton?>
+<?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
@@ -46,6 +47,9 @@
         </VBox>
         <MenuButton text="Options" styleClass="toolbar-options">
             <items>
+                <MenuItem fx:id="microphone" text="Start microphone monitoring" visible="false"/>
+                <MenuItem fx:id="setStart" text="Set broadcast start time…" visible="false"/>
+                <MenuItem fx:id="inspect" text="Inspect selected fingerprints…" visible="false"/>
                 <CheckMenuItem fx:id="showTimeline" text="Show timeline" selected="true"/>
                 <CheckMenuItem fx:id="showBerCurve" text="Show BER curve" selected="true"/>
                 <CheckMenuItem fx:id="showDetectionList" text="Show detection list" selected="true"/>
@@ -53,9 +57,12 @@
         </MenuButton>
     </HBox>
     <HBox alignment="CENTER_LEFT" spacing="10" styleClass="timeline-controls">
-        <Label text="Sample broadcast" styleClass="source-label"/>
+        <Label fx:id="broadcastNameLabel" text="Sample broadcast" styleClass="source-label" maxWidth="260"/>
+        <Button fx:id="chooseBroadcastButton" text="Choose broadcast WAV" styleClass="tool-action"
+                visible="false" managed="false"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="elapsedTimeLabel" text="Elapsed scan time: 00:00:00.000" styleClass="elapsed-time"/>
+        <Button fx:id="finishLive" visible="false" managed="false" text="Stop microphone" styleClass="tool-action"/>
+        <Label fx:id="elapsedTimeLabel" text="Audio processed: 00:00:00.000" styleClass="elapsed-time"/>
         <Button fx:id="scanButton" text="Run sample scan" disable="true" styleClass="primary-action"/>
     </HBox>
     <TimelinePlot fx:id="timelinePlot" VBox.vgrow="ALWAYS"/>

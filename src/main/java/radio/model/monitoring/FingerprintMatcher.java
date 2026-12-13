@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
 import radio.model.domain.FingerprintFrame;
 import radio.persistence.FingerprintIndex;
@@ -32,8 +33,16 @@ public class FingerprintMatcher {
     }
 
     public List<VerifiedMatch> match(List<FingerprintFrame> block) {
+        return matchBlock(block).matches();
+    }
+
+    double maxBitErrorRate() {
+        return maxBitErrorRate;
+    }
+
+    BlockMatches matchBlock(List<FingerprintFrame> block) {
         if (block.isEmpty()) {
-            return List.of();
+            return new BlockMatches(List.of(), OptionalDouble.empty());
         }
 
         long broadcastStart = block.get(0).frameIndex();
@@ -57,6 +66,7 @@ public class FingerprintMatcher {
         Set<BlockRequest> checkedAlignments = new HashSet<>();
         List<BlockRequest> pending = new ArrayList<>(BATCH_SIZE);
         List<VerifiedMatch> matches = new ArrayList<>();
+        double bestBitErrorRate = Double.POSITIVE_INFINITY;
 
         for (IndexHit hit : index.lookup(positionsByCandidate.keySet())) {
             for (int position : positionsByCandidate.get(hit.bits())) {
@@ -70,31 +80,41 @@ public class FingerprintMatcher {
                     pending.add(request);
                 }
                 if (pending.size() == BATCH_SIZE) {
-                    verifyBatch(pending, queryWords, broadcastStart, matches);
+                    bestBitErrorRate = Math.min(bestBitErrorRate,
+                            verifyBatch(pending, queryWords, broadcastStart, matches));
                     pending.clear();
                 }
             }
         }
         if (!pending.isEmpty()) {
-            verifyBatch(pending, queryWords, broadcastStart, matches);
+            bestBitErrorRate = Math.min(bestBitErrorRate,
+                    verifyBatch(pending, queryWords, broadcastStart, matches));
         }
-        return matches;
+
+        OptionalDouble best = Double.isFinite(bestBitErrorRate)
+                ? OptionalDouble.of(bestBitErrorRate) : OptionalDouble.empty();
+        return new BlockMatches(matches, best);
     }
 
-    private void verifyBatch(List<BlockRequest> requests, int[] queryWords,
-                             long broadcastStart, List<VerifiedMatch> matches) {
+    private double verifyBatch(List<BlockRequest> requests, int[] queryWords,
+                               long broadcastStart, List<VerifiedMatch> matches) {
         List<int[]> references = index.readBlocks(requests, queryWords.length);
+        double bestBitErrorRate = Double.POSITIVE_INFINITY;
         for (int i = 0; i < requests.size(); i++) {
             int[] reference = references.get(i);
             if (reference.length != queryWords.length) {
                 continue;
             }
             double error = BlockVerifier.bitErrorRate(queryWords, reference);
+            bestBitErrorRate = Math.min(bestBitErrorRate, error);
             if (error <= maxBitErrorRate) {
                 BlockRequest request = requests.get(i);
                 matches.add(new VerifiedMatch(request.itemId(), broadcastStart,
                         request.firstFrame(), queryWords.length, error));
             }
         }
+        return bestBitErrorRate;
     }
+
+    record BlockMatches(List<VerifiedMatch> matches, OptionalDouble bestBitErrorRate) {}
 }

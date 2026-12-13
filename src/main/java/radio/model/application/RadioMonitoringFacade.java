@@ -21,8 +21,12 @@ public class RadioMonitoringFacade {
     public void scan(Recording recording, MonitorListener listener) throws IOException {
         AudioSource source = sourceFactory.open(recording);
         try (Closeable closeSource = source::close) {
-            scanner.scan(recording, source, listener);
+            scan(recording, source, listener);
         }
+    }
+
+    public void scan(Recording recording, AudioSource source, MonitorListener listener) throws IOException {
+        scanner.scan(recording, source, listener);
     }
 
     @FunctionalInterface

@@ -6,6 +6,10 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.layout.FlowPane?>
 
 <VBox xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="radio.controller.EvaluationController"
@@ -15,6 +19,29 @@
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="runButton" text="Run sample evaluation" disable="true" styleClass="primary-action"/>
     </HBox>
+    <VBox fx:id="experiments" visible="false" managed="false" spacing="6" VBox.vgrow="ALWAYS">
+        <FlowPane hgap="8" vgap="6">
+            <ComboBox fx:id="reference" promptText="Library reference" prefWidth="180"/>
+            <Button text="Choose matching WAV" onAction="#chooseClip" styleClass="tool-action"/>
+            <Label fx:id="wavName" styleClass="source-label"/>
+            <Button text="Choose speech WAV" onAction="#chooseSpeech" styleClass="tool-action"/>
+            <CheckBox fx:id="useSpeech" text="Mix speech" disable="true"/>
+        </FlowPane>
+        <HBox VBox.vgrow="ALWAYS">
+            <LineChart fx:id="quality" animated="false" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="360" minHeight="130" prefHeight="215">
+                <xAxis><NumberAxis label="Noise amplitude"/></xAxis>
+                <yAxis><NumberAxis label="Score" autoRanging="false" lowerBound="0" upperBound="1" tickUnit="0.25"/></yAxis>
+            </LineChart>
+            <LineChart fx:id="timing" animated="false" legendVisible="false" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="360" minHeight="130" prefHeight="215">
+                <xAxis><NumberAxis label="Noise amplitude"/></xAxis>
+                <yAxis><NumberAxis label="Timing error (ms)"/></yAxis>
+            </LineChart>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="Metrics at noise amplitude" styleClass="source-label"/>
+            <ComboBox fx:id="noiseLevel"/>
+        </HBox>
+    </VBox>
     <GridPane hgap="14" vgap="14">
         <columnConstraints>
             <ColumnConstraints percentWidth="50"/>

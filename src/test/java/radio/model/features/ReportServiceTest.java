@@ -133,4 +133,29 @@ class ReportServiceTest {
         assertEquals(1, lines.size());
         assertEquals("item_id,play_date,play_count", lines.get(0));
     }
+
+    @Test
+    void exportsReportsWithSemicolonDelimiter() throws IOException {
+        var delimiter = ReportService.CsvDelimiter.SEMICOLON;
+        var date = LocalDate.of(2026, 12, 10);
+        var scheduledAt = Instant.parse("2026-12-10T12:00:00Z");
+        String owner = "Coffee; \"Premium\"";
+        when(reportDao.findDailyPlayCounts()).thenReturn(List.of(new DailyPlayCount(7, date, 5)));
+        when(reportDao.findOwnerAirtime()).thenReturn(List.of(new OwnerAirtime(owner, 30000)));
+        when(reportDao.findMissedAdverts()).thenReturn(List.of(
+                new MissedAdvert(1, 7, "Coffee, today", owner, scheduledAt)));
+
+        Path plays = directory.resolve("plays-semicolon.csv");
+        Path airtime = directory.resolve("airtime-semicolon.csv");
+        Path missed = directory.resolve("missed-semicolon.csv");
+        service.exportDailyPlayCounts(plays, delimiter);
+        service.exportOwnerAirtime(airtime, delimiter);
+        service.exportMissedAdverts(missed, delimiter);
+
+        assertEquals(List.of("item_id;play_date;play_count", "7;2026-12-10;5"), Files.readAllLines(plays));
+        assertEquals(List.of("owner;total_airtime_ms", "\"Coffee; \"\"Premium\"\"\";30000"),
+                Files.readAllLines(airtime));
+        assertEquals(List.of("schedule_id;item_id;title;owner;scheduled_at",
+                "1;7;\"Coffee, today\";\"Coffee; \"\"Premium\"\"\";2026-12-10T12:00:00Z"), Files.readAllLines(missed));
+    }
 }

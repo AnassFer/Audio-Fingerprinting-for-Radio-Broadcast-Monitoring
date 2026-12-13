@@ -21,6 +21,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
+import radio.model.domain.BerTrace;
 import radio.model.domain.ContentType;
 import radio.model.domain.Detection;
 import radio.model.domain.ReferenceItem;
@@ -56,12 +57,13 @@ public class TimelinePlot extends Region {
     private final Button closeBer = panelButton("×", "Hide the BER panel");
     private final List<DetectionBlock> hitAreas = new ArrayList<>();
     private List<Detection> detections = List.of();
-    private List<BerPoint> sampleTrace = List.of();
+    private Optional<BerTrace> berTrace = Optional.empty();
     private LongFunction<Optional<ReferenceItem>> references = id -> Optional.empty();
     private Consumer<Detection> playDetection = detection -> {};
     private Detection selected;
     private Detection playing;
     private boolean timelineCollapsed;
+    private boolean sampleBer;
     private long playheadPositionMs = -1;
     private long durationMs = 10_000;
     private double zoom = 1;
@@ -100,10 +102,12 @@ public class TimelinePlot extends Region {
         });
     }
 
-    public void configure(long durationMs, LongFunction<Optional<ReferenceItem>> references, List<BerPoint> sampleTrace) {
+    public void configure(long durationMs, LongFunction<Optional<ReferenceItem>> references,
+                          Optional<BerTrace> berTrace, boolean sampleBer) {
         this.durationMs = Math.max(1, durationMs);
         this.references = references;
-        this.sampleTrace = List.copyOf(sampleTrace);
+        this.berTrace = berTrace;
+        this.sampleBer = sampleBer;
         draw();
     }
 
@@ -196,8 +200,7 @@ public class TimelinePlot extends Region {
         }
         if (showBer) {
             panel(graphics, width, berPanelTop, berPanelEnd - berPanelTop);
-            heading(graphics, "Bit Error Rate (BER) Curve",
-                    sampleTrace.isEmpty() ? "" : "Illustrative sample trace", width - 25, berPanelTop);
+            heading(graphics, "Bit Error Rate (BER) Curve", berCaption(), width - 25, berPanelTop);
         }
         if (drawTimeline) {
             drawLanes(graphics, axis, laneCount, laneHeight);
@@ -209,7 +212,7 @@ public class TimelinePlot extends Region {
         if (showBer) {
             drawRuler(graphics, axis, berBottom, berTop, berBottom + 17);
             drawBerAxes(graphics, axis, berTop, berBottom);
-            drawBer(graphics, axis, berTop, berBottom);
+            berTrace.ifPresent(trace -> drawBer(graphics, axis, berTop, berBottom, trace));
         }
         if (axis.contains(playheadPositionMs)) {
             double x = axis.x(playheadPositionMs);
@@ -366,35 +369,59 @@ public class TimelinePlot extends Region {
         hitAreas.add(new DetectionBlock(new Rectangle2D(left, y, width, blockHeight), detection));
     }
 
-    private void drawBer(GraphicsContext graphics, TimeAxis axis, double top, double bottom) {
-        if (!sampleTrace.isEmpty()) {
-            double threshold = bottom - 0.35 * (bottom - top);
-            graphics.setStroke(PLAYHEAD);
-            graphics.setLineDashes(5, 4);
-            graphics.strokeLine(AXIS_LEFT, threshold, AXIS_LEFT + axis.width(), threshold);
-            graphics.setLineDashes();
-            graphics.setFont(LABEL_FONT);
-            graphics.setFill(Color.web("#f18e8e"));
-            graphics.fillText("Sample threshold (0.35)", AXIS_LEFT + 5, threshold - 5);
+    private String berCaption() {
+        if (berTrace.isEmpty()) {
+            return "Scan a broadcast to see BER";
         }
+        if (berTrace.get().points().isEmpty()) {
+            return "No fingerprint comparisons to plot";
+        }
+        return sampleBer ? "Illustrative sample trace" : "Lowest measured BER per sampled block";
+    }
+
+    private static void drawBer(GraphicsContext graphics, TimeAxis axis, double top, double bottom, BerTrace trace) {
+        double thresholdY = bottom - trace.threshold() * (bottom - top);
+        graphics.setStroke(PLAYHEAD);
+        graphics.setLineDashes(5, 4);
+        graphics.strokeLine(AXIS_LEFT, thresholdY, AXIS_LEFT + axis.width(), thresholdY);
+        graphics.setLineDashes();
+        graphics.setFont(LABEL_FONT);
+        graphics.setFill(Color.web("#f18e8e"));
+        graphics.fillText(String.format(Locale.ROOT, "Threshold (%.2f)", trace.threshold()),
+                AXIS_LEFT + 5, thresholdY - 5);
+
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(AXIS_LEFT, top, axis.width(), bottom - top);
+        graphics.clip();
         graphics.setStroke(BER_LINE);
+        graphics.setFill(BER_LINE);
         graphics.setLineWidth(1.5);
         graphics.beginPath();
-        boolean started = false;
-        for (BerPoint sample : sampleTrace) {
-            if (axis.contains(sample.timeMs())) {
-                double x = axis.x(sample.timeMs());
-                double y = bottom - sample.errorRate() * (bottom - top);
-                if (started) {
-                    graphics.lineTo(x, y);
-                } else {
-                    graphics.moveTo(x, y);
-                    started = true;
+        List<BerTrace.Point> points = trace.points();
+        BerTrace.Point previous = null;
+        for (int index = 0; index < points.size(); index++) {
+            BerTrace.Point point = points.get(index);
+            if (point.timeMs() < axis.start() - trace.intervalMs()) {
+                continue;
+            }
+            if (point.timeMs() > axis.start() + axis.span() + trace.intervalMs()) {
+                break;
+            }
+            double x = axis.x(point.timeMs());
+            double y = bottom - point.errorRate() * (bottom - top);
+            if (previous != null && point.timeMs() - previous.timeMs() <= trace.intervalMs()) {
+                graphics.lineTo(x, y);
+            } else {
+                graphics.moveTo(x, y);
+                if (index == points.size() - 1 || points.get(index + 1).timeMs() - point.timeMs() > trace.intervalMs()) {
+                    graphics.fillOval(x - 1.5, y - 1.5, 3, 3);
                 }
             }
+            previous = point;
         }
         graphics.stroke();
-        graphics.setLineWidth(1);
+        graphics.restore();
     }
 
     private void drawPlaybackNote(GraphicsContext graphics, double width, double trackEnd, List<LaneDetection> entries) {
@@ -448,8 +475,6 @@ public class TimelinePlot extends Region {
         String time = String.format(Locale.ROOT, "%02d:%02d", millis / 60_000, millis / 1_000 % 60);
         return millis % 1_000 == 0 ? time : time + String.format(Locale.ROOT, ".%03d", millis % 1_000);
     }
-
-    public record BerPoint(long timeMs, double errorRate) {}
 
     private record Lane(String title, Color accent, Color fill) {}
 

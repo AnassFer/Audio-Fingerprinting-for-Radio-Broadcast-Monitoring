@@ -25,13 +25,20 @@ public class JdbcBroadcastRepository implements BroadcastRepository {
 
     @Override
     public void saveRecording(Recording recording) {
+        try (Connection connection = dataSource.getConnection()) {
+            insertRecording(connection, recording);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not save recording " + recording.id(), e);
+        }
+    }
+
+    private void insertRecording(Connection connection, Recording recording) throws SQLException {
         String sql = """
                 INSERT INTO recordings (id, audio_path, started_at)
                 VALUES (?, ?, ?)
                 """;
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, recording.id());
             statement.setString(2, recording.audioPath().toString());
             statement.setTimestamp(
@@ -40,29 +47,55 @@ public class JdbcBroadcastRepository implements BroadcastRepository {
                     Calendar.getInstance(TimeZone.getTimeZone("UTC"))
             );
             statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not save recording " + recording.id(), e);
         }
     }
 
     @Override
     public void saveDetection(Detection detection) {
+        try (Connection connection = dataSource.getConnection()) {
+            insertDetection(connection, detection);
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not save detection for recording " + detection.recordingId(), e);
+        }
+    }
+
+    private void insertDetection(Connection connection, Detection detection) throws SQLException {
         String sql = """
                 INSERT INTO detections (recording_id, item_id, start_ms, end_ms, confidence)
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, detection.recordingId());
             statement.setLong(2, detection.itemId());
             statement.setLong(3, detection.startMs());
             statement.setLong(4, detection.endMs());
             statement.setDouble(5, detection.confidence());
             statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Could not save detection for recording " + detection.recordingId(), e);
+        }
+    }
+
+    @Override
+    public void saveScan(Recording recording, List<Detection> detections) {
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                insertRecording(connection, recording);
+                for (Detection detection : detections) {
+                    insertDetection(connection, detection);
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Could not save the scan for " + recording.audioPath().getFileName(), failure);
         }
     }
 
