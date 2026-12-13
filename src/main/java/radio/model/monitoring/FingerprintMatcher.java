@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
 import radio.model.domain.FingerprintFrame;
 import radio.persistence.FingerprintIndex;
@@ -30,8 +31,16 @@ public class FingerprintMatcher {
     }
 
     public List<VerifiedMatch> match(List<FingerprintFrame> block) {
+        return matchBlock(block).matches();
+    }
+
+    double maxBitErrorRate() {
+        return maxBitErrorRate;
+    }
+
+    BlockMatches matchBlock(List<FingerprintFrame> block) {
         if (block.isEmpty()) {
-            return List.of();
+            return new BlockMatches(List.of(), OptionalDouble.empty());
         }
 
         long broadcastStart = block.get(0).frameIndex();
@@ -54,6 +63,7 @@ public class FingerprintMatcher {
 
         Set<Alignment> checkedAlignments = new HashSet<>();
         List<VerifiedMatch> matches = new ArrayList<>();
+        double bestBitErrorRate = Double.POSITIVE_INFINITY;
 
         for (IndexHit hit : index.lookup(positionsByCandidate.keySet())) {
             for (int position : positionsByCandidate.get(hit.bits())) {
@@ -74,6 +84,7 @@ public class FingerprintMatcher {
                 }
 
                 double bitErrorRate = BlockVerifier.bitErrorRate(queryWords, referenceWords);
+                bestBitErrorRate = Math.min(bestBitErrorRate, bitErrorRate);
                 if (bitErrorRate <= maxBitErrorRate) {
                     matches.add(new VerifiedMatch(
                             hit.itemId(), broadcastStart, referenceStart,
@@ -82,8 +93,12 @@ public class FingerprintMatcher {
             }
         }
 
-        return matches;
+        OptionalDouble best = Double.isFinite(bestBitErrorRate)
+                ? OptionalDouble.of(bestBitErrorRate) : OptionalDouble.empty();
+        return new BlockMatches(matches, best);
     }
+
+    record BlockMatches(List<VerifiedMatch> matches, OptionalDouble bestBitErrorRate) {}
 
     private record Alignment(long itemId, long referenceStartFrame) {}
 }

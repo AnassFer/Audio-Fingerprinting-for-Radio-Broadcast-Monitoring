@@ -1,3 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="radio.controller.EvaluationController"/>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.layout.FlowPane?>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="radio.controller.EvaluationController"
+      styleClass="workspace">
+    <HBox alignment="CENTER_LEFT" spacing="16">
+        <Label text="Detection quality" styleClass="page-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="runButton" text="Run sample evaluation" disable="true" styleClass="primary-action"/>
+    </HBox>
+    <VBox fx:id="experiments" visible="false" managed="false" spacing="6" VBox.vgrow="ALWAYS">
+        <FlowPane hgap="8" vgap="6">
+            <ComboBox fx:id="reference" promptText="Library reference" prefWidth="180"/>
+            <Button text="Choose matching WAV" onAction="#chooseClip" styleClass="tool-action"/>
+            <Label fx:id="wavName" styleClass="source-label"/>
+            <Button text="Choose speech WAV" onAction="#chooseSpeech" styleClass="tool-action"/>
+            <CheckBox fx:id="useSpeech" text="Mix speech" disable="true"/>
+        </FlowPane>
+        <HBox VBox.vgrow="ALWAYS">
+            <LineChart fx:id="quality" animated="false" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="360" minHeight="130" prefHeight="215">
+                <xAxis><NumberAxis label="Noise amplitude"/></xAxis>
+                <yAxis><NumberAxis label="Score" autoRanging="false" lowerBound="0" upperBound="1" tickUnit="0.25"/></yAxis>
+            </LineChart>
+            <LineChart fx:id="timing" animated="false" legendVisible="false" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="360" minHeight="130" prefHeight="215">
+                <xAxis><NumberAxis label="Noise amplitude"/></xAxis>
+                <yAxis><NumberAxis label="Timing error (ms)"/></yAxis>
+            </LineChart>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="Metrics at noise amplitude" styleClass="source-label"/>
+            <ComboBox fx:id="noiseLevel"/>
+        </HBox>
+    </VBox>
+    <GridPane hgap="14" vgap="14">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="50"/>
+            <ColumnConstraints percentWidth="50"/>
+        </columnConstraints>
+        <VBox styleClass="metric-card">
+            <Label text="Precision" styleClass="metric-label"/>
+            <Label fx:id="precisionLabel" text="-" styleClass="metric-value"/>
+        </VBox>
+        <VBox styleClass="metric-card" GridPane.columnIndex="1">
+            <Label text="Recall" styleClass="metric-label"/>
+            <Label fx:id="recallLabel" text="-" styleClass="metric-value"/>
+        </VBox>
+        <VBox styleClass="metric-card, featured-metric" GridPane.rowIndex="1">
+            <Label text="F1 score" styleClass="metric-label"/>
+            <Label fx:id="f1Label" text="-" styleClass="metric-value"/>
+        </VBox>
+        <VBox styleClass="metric-card" GridPane.columnIndex="1" GridPane.rowIndex="1">
+            <Label text="Mean timing error" styleClass="metric-label"/>
+            <Label fx:id="timingErrorLabel" text="-" styleClass="metric-value"/>
+        </VBox>
+    </GridPane>
+    <Label fx:id="statusLabel" wrapText="true" styleClass="status-text"/>
+</VBox>
