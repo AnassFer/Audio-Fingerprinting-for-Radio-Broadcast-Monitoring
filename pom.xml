@@ -88,6 +88,14 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.2</version>
       </plugin>
+      <plugin>
+        <groupId>org.openjfx</groupId>
+        <artifactId>javafx-maven-plugin</artifactId>
+        <version>0.0.8</version>
+        <configuration>
+          <mainClass>radio.app.TimelineDemo</mainClass>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 

@@ -3,6 +3,8 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -43,4 +45,21 @@
         <Label fx:id="importStatusLabel" wrapText="true" styleClass="status-text"
                GridPane.columnIndex="1" GridPane.rowIndex="5"/>
     </GridPane>
+    <VBox fx:id="savedReferences" spacing="8" visible="false" managed="false" VBox.vgrow="ALWAYS">
+        <Label text="Saved references" styleClass="source-label"/>
+        <TableView fx:id="referenceTable" styleClass="detection-table" VBox.vgrow="ALWAYS">
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/>
+            </columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="referenceTitle" text="Title" prefWidth="160"/>
+                <TableColumn fx:id="referenceType" text="Content type" prefWidth="100"/>
+                <TableColumn fx:id="referenceOwner" text="Owner" prefWidth="150"/>
+                <TableColumn fx:id="referenceDuration" text="Duration" prefWidth="90"/>
+            </columns>
+            <placeholder>
+                <Label text="No references imported yet" styleClass="muted-text"/>
+            </placeholder>
+        </TableView>
+    </VBox>
 </VBox>

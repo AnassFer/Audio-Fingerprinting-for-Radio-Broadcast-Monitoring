@@ -53,7 +53,9 @@
         </MenuButton>
     </HBox>
     <HBox alignment="CENTER_LEFT" spacing="10" styleClass="timeline-controls">
-        <Label text="Sample broadcast" styleClass="source-label"/>
+        <Label fx:id="broadcastNameLabel" text="Sample broadcast" styleClass="source-label" maxWidth="260"/>
+        <Button fx:id="chooseBroadcastButton" text="Choose broadcast WAV" styleClass="tool-action"
+                visible="false" managed="false"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="elapsedTimeLabel" text="Elapsed scan time: 00:00:00.000" styleClass="elapsed-time"/>
         <Button fx:id="scanButton" text="Run sample scan" disable="true" styleClass="primary-action"/>

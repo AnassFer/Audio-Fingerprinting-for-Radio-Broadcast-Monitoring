@@ -61,6 +61,14 @@ public class WavAudioSource implements AudioSource, Closeable {
         return sampleRate;
     }
 
+    public long durationMs() throws IOException {
+        long frames = stream.getFrameLength();
+        if (frames < 0) {
+            throw new IOException("Could not determine the WAV duration.");
+        }
+        return (long) (frames * 1_000.0 / sampleRate);
+    }
+
     @Override
     public int readSamples(double[] destination) throws IOException {
         int written = 0;

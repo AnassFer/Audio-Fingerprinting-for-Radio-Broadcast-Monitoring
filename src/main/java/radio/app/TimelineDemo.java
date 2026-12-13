@@ -11,12 +11,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 
 import javafx.application.Application;
+import javafx.concurrent.Task;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -30,9 +32,20 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import radio.controller.EvaluationController;
+import radio.controller.LibraryController;
 import radio.controller.TimelineController;
+import radio.infrastructure.DatabaseConfig;
+import radio.infrastructure.DatabaseMigration;
+import radio.infrastructure.JdbcBroadcastRepository;
+import radio.infrastructure.JdbcFingerprintIndex;
+import radio.infrastructure.JdbcReferenceRepository;
+import radio.model.application.BroadcastScanService;
 import radio.model.application.RadioMonitoringFacade;
+import radio.model.application.ReferenceLibraryService;
 import radio.model.audio.AudioSource;
+import radio.model.audio.FingerprintExtractor;
+import radio.model.audio.WavAudioSource;
+import radio.model.domain.BerTrace;
 import radio.model.domain.ContentType;
 import radio.model.domain.Detection;
 import radio.model.domain.Recording;
@@ -43,13 +56,15 @@ import radio.model.features.TestBroadcast;
 import radio.model.features.TestBroadcast.ExpectedPlay;
 import radio.model.features.TestBroadcastBuilder;
 import radio.model.monitoring.MonitorListener;
+import radio.model.monitoring.BroadcastMonitor;
 import radio.model.monitoring.RecordingScanner;
-import radio.view.TimelinePlot.BerPoint;
 
 public class TimelineDemo extends Application {
     private static final int SAMPLE_RATE = 8_000;
     private static final long SAMPLE_DURATION_MS = 18_000;
     private static final long JINGLE_ID = 42;
+    private static final String DEMO_TITLE = "Demo station jingle";
+    private static final String DEMO_OWNER = "Demo station";
     private static final List<DemoClip> SAMPLE_CLIPS = List.of(
             new DemoClip(11, "Opening mix", ContentType.SONG, 0, 1_800, 330),
             new DemoClip(JINGLE_ID, "Station jingle", ContentType.JINGLE, 2_000, 2_000, 440),
@@ -65,11 +80,82 @@ public class TimelineDemo extends Application {
 
     @Override
     public void start(Stage stage) throws IOException {
-        stage.setTitle("Audio Broadcast Monitor — Sample broadcast");
-        stage.setScene(new Scene(createWorkspace(), 1080, 680));
         stage.setMinWidth(820);
         stage.setMinHeight(575);
+        if (getParameters().getRaw().contains("--database")) {
+            stage.setTitle("Audio Broadcast Monitor — MySQL demo");
+            loadDatabaseWorkspace(stage);
+        } else {
+            stage.setTitle("Audio Broadcast Monitor — Sample broadcast");
+            stage.setScene(new Scene(createWorkspace(null), 1080, 680));
+        }
         stage.show();
+    }
+
+    private void loadDatabaseWorkspace(Stage stage) {
+        var status = new Label("Connecting to MySQL...");
+        status.setWrapText(true);
+        status.getStyleClass().add("status-text");
+        var startup = new VBox(status);
+        startup.getStyleClass().addAll("monitor-workspace", "workspace");
+        startup.getStylesheets().add(TimelineDemo.class.getResource("/radio/view/monitor.css").toExternalForm());
+        var scene = new Scene(startup, 1080, 680);
+        stage.setScene(scene);
+
+        var setup = new Task<DatabaseDemo>() {
+            @Override
+            protected DatabaseDemo call() throws IOException {
+                return openDatabaseDemo();
+            }
+        };
+        setup.setOnSucceeded(event -> {
+            try {
+                scene.setRoot(createWorkspace(setup.getValue()));
+            } catch (IOException error) {
+                status.setText("Could not open the demo. " + error.getMessage());
+            }
+        });
+        setup.setOnFailed(event -> status.setText("Could not start the MySQL demo. "
+                + setup.getException().getMessage()));
+        Thread.startVirtualThread(setup);
+    }
+
+    private static DatabaseDemo openDatabaseDemo() throws IOException {
+        var dataSource = DatabaseConfig.createDataSource();
+        DatabaseMigration.migrate(dataSource);
+        var references = new JdbcReferenceRepository(dataSource);
+        var extractor = new FingerprintExtractor();
+        var library = new ReferenceLibraryService(extractor, references);
+        var facade = new RadioMonitoringFacade(new BroadcastMonitor(extractor, new JdbcFingerprintIndex(dataSource)),
+                recording -> new WavAudioSource(recording.audioPath()));
+        var scans = new BroadcastScanService(facade, references, new JdbcBroadcastRepository(dataSource));
+
+        Path folder = Files.createDirectories(Path.of("target", "demo"));
+        Path jingle = folder.resolve("demo-reference.wav");
+        Path broadcast = folder.resolve("demo-broadcast.wav");
+        writeDemoReference(jingle);
+        new TestBroadcastBuilder()
+                .addClip(JINGLE_ID, jingle, 2_048)
+                .addClip(JINGLE_ID, jingle, 16_000)
+                .withBackgroundNoise(7, 0.005)
+                .build(broadcast, 30_000);
+        return new DatabaseDemo(library, scans, library.findAll(), jingle, broadcast);
+    }
+
+    private static void writeDemoReference(Path path) throws IOException {
+        int frames = 10 * SAMPLE_RATE;
+        int noteLength = SAMPLE_RATE / 2;
+        int[] notes = {392, 523, 440, 587, 523, 659, 440, 349};
+        var random = new Random(51);
+        var samples = ByteBuffer.allocate(frames * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        for (int index = 0; index < frames; index++) {
+            int note = notes[index / noteLength % notes.length];
+            int offset = index % noteLength;
+            double envelope = Math.sin(Math.PI * offset / noteLength);
+            double tone = Math.sin(2 * Math.PI * note * offset / SAMPLE_RATE);
+            samples.putShort((short) (random.nextInt(-4_400, 4_401) + 2_500 * envelope * tone));
+        }
+        writeWav(path, samples.array(), frames);
     }
 
     @Override
@@ -79,21 +165,26 @@ public class TimelineDemo extends Application {
         }
     }
 
-    private Parent createWorkspace() throws IOException {
+    private Parent createWorkspace(DatabaseDemo database) throws IOException {
         TestBroadcast broadcast = createSampleBroadcast();
         var recording = new Recording(1, broadcast.audioPath(), Instant.EPOCH);
         List<ExpectedPlay> plays = broadcast.expectedPlays();
         List<ExpectedPlay> jingles = plays.stream().filter(play -> play.itemId() == JINGLE_ID).toList();
-        Parent timeline = loadTimeline(createSampleFacade(plays), recording);
-        Parent library = FXMLLoader.load(TimelineDemo.class.getResource("/radio/view/library.fxml"));
+        Parent timeline = loadTimeline();
+        Parent library = loadLibrary(database);
         Parent evaluation = loadEvaluation(createSampleFacade(List.of(jingles.getFirst())), recording, jingles);
-        var references = new HashMap<Long, ReferenceItem>();
-        for (DemoClip clip : SAMPLE_CLIPS) {
-            references.put(clip.itemId(), new ReferenceItem(clip.itemId(), clip.title(), clip.type(),
-                    "Demo library", clip.durationMs()));
+        if (database == null) {
+            timelineController.configureScan(createSampleFacade(plays), recording);
+            var references = new HashMap<Long, ReferenceItem>();
+            for (DemoClip clip : SAMPLE_CLIPS) {
+                references.put(clip.itemId(), new ReferenceItem(clip.itemId(), clip.title(), clip.type(),
+                        "Demo library", clip.durationMs()));
+            }
+            timelineController.configureTimeline(SAMPLE_DURATION_MS,
+                    itemId -> Optional.ofNullable(references.get(itemId)), Optional.of(createSampleTrace(plays)));
+        } else {
+            timelineController.configureDatabaseScan(database.scans(), database.broadcast());
         }
-        timelineController.configureTimeline(SAMPLE_DURATION_MS,
-                itemId -> Optional.ofNullable(references.get(itemId)), createSampleTrace(plays));
 
         var workspace = new BorderPane(timeline);
         workspace.getStyleClass().add("monitor-workspace");
@@ -119,7 +210,7 @@ public class TimelineDemo extends Application {
 
         var title = new Label("Broadcast Monitor");
         title.getStyleClass().add("app-title");
-        var mode = new Label("Sample mode");
+        var mode = new Label(database == null ? "Sample mode" : "MySQL demo");
         mode.getStyleClass().add("mode-label");
         var spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -150,25 +241,41 @@ public class TimelineDemo extends Application {
         return button;
     }
 
-    private static List<BerPoint> createSampleTrace(List<ExpectedPlay> plays) {
-        List<BerPoint> trace = new ArrayList<>();
-        for (long time = 0; time <= SAMPLE_DURATION_MS; time += 40) {
+    private static BerTrace createSampleTrace(List<ExpectedPlay> plays) {
+        int intervalMs = 40;
+        List<BerTrace.Point> points = new ArrayList<>();
+        for (long time = 0; time <= SAMPLE_DURATION_MS; time += intervalMs) {
             double error = 0.82 + 0.025 * Math.sin(time / 83.0) + 0.017 * Math.cos(time / 31.0);
             for (ExpectedPlay play : plays) {
                 double inside = Math.min(time - play.startMs(), play.endMs() - time);
                 error -= 0.69 * Math.clamp(inside / 180.0, 0, 1);
             }
-            trace.add(new BerPoint(time, error));
+            points.add(new BerTrace.Point(time, error));
         }
-        return trace;
+        return new BerTrace(points, intervalMs, 0.35);
     }
 
-    private Parent loadTimeline(RadioMonitoringFacade facade, Recording recording) throws IOException {
+    private Parent loadTimeline() throws IOException {
         var loader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/timeline.fxml"));
         Parent timeline = loader.load();
         timelineController = loader.getController();
-        timelineController.configureScan(facade, recording);
         return timeline;
+    }
+
+    private static Parent loadLibrary(DatabaseDemo database) throws IOException {
+        var loader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/library.fxml"));
+        Parent library = loader.load();
+        if (database != null) {
+            LibraryController controller = loader.getController();
+            controller.setImporter(database.library()::importWav);
+            controller.showSavedReferences(database.references());
+            boolean alreadyImported = database.references().stream().anyMatch(item ->
+                    DEMO_TITLE.equals(item.title()) && DEMO_OWNER.equals(item.owner()) && item.type() == ContentType.JINGLE);
+            if (!alreadyImported) {
+                controller.prefill(database.jingle(), DEMO_TITLE, ContentType.JINGLE, DEMO_OWNER);
+            }
+        }
+        return library;
     }
 
     private static Parent loadEvaluation(RadioMonitoringFacade facade, Recording recording, List<ExpectedPlay> expected)
@@ -225,8 +332,12 @@ public class TimelineDemo extends Application {
             samples.putShort((short) (4_000 * Math.sin(phase)));
         }
 
+        writeWav(path, samples.array(), frames);
+    }
+
+    private static void writeWav(Path path, byte[] samples, int frames) throws IOException {
         var format = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
-        try (var stream = new AudioInputStream(new ByteArrayInputStream(samples.array()), format, frames)) {
+        try (var stream = new AudioInputStream(new ByteArrayInputStream(samples), format, frames)) {
             AudioSystem.write(stream, AudioFileFormat.Type.WAVE, path.toFile());
         }
     }
@@ -256,4 +367,7 @@ public class TimelineDemo extends Application {
     }
 
     private record DemoClip(long itemId, String title, ContentType type, long startMs, long durationMs, int frequency) {}
+
+    private record DatabaseDemo(ReferenceLibraryService library, BroadcastScanService scans,
+                                List<ReferenceItem> references, Path jingle, Path broadcast) {}
 }
