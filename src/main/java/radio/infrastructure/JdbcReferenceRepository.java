@@ -32,6 +32,7 @@ public class JdbcReferenceRepository implements ReferenceRepository {
                 insertItem(connection, item);
                 insertFrames(connection, item.id(), frames);
                 connection.commit();
+                JdbcFingerprintIndex.libraryChanged();
             } catch (SQLException | RuntimeException failure) {
                 try {
                     connection.rollback();

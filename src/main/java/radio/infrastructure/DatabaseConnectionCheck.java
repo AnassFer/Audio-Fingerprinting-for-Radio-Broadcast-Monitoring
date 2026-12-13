@@ -9,8 +9,11 @@ public class DatabaseConnectionCheck {
         DataSource dataSource =
                 DatabaseConfig.createDataSource();
 
-        DatabaseMigration.migrate(dataSource);
-
-        System.out.println("Database initialized successfully!");
+        try {
+            DatabaseMigration.migrate(dataSource);
+            System.out.println("Database initialized successfully!");
+        } finally {
+            DatabaseConfig.closeDataSource();
+        }
     }
 }

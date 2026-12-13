@@ -11,6 +11,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import radio.model.domain.*;
 import radio.model.features.ReportService;
 import radio.model.monitoring.IndexHit;
+import radio.persistence.FingerprintIndex.BlockRequest;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -88,6 +89,23 @@ class JdbcFingerprintIndexTest {
     }
 
     @Test
+    void batchPreservesOrderDuplicatesMissingItemsAndShortBlocks() {
+        var requests = List.of(
+                new BlockRequest(9, 2),
+                new BlockRequest(999999, 1),
+                new BlockRequest(7, 1),
+                new BlockRequest(7, 2),
+                new BlockRequest(9, 2));
+        List<int[]> blocks = index.readBlocks(requests, 2);
+        assertEquals(requests.size(), blocks.size());
+        assertArrayEquals(new int[]{-1}, blocks.get(0));
+        assertArrayEquals(new int[0], blocks.get(1));
+        assertArrayEquals(new int[]{42, 91}, blocks.get(2));
+        assertArrayEquals(new int[]{91, 18}, blocks.get(3));
+        assertArrayEquals(new int[]{-1}, blocks.get(4));
+    }
+
+    @Test
     void readBlockStartsAtRequestedFrameAndStopsAtEndOfAdvert() {
         // Advert 7 contains [42, 91, 18]. Only two frames remain from frame 2.
         int[] result = index.readBlock(7L, 2L, 5);
@@ -113,6 +131,26 @@ class JdbcFingerprintIndexTest {
     // HELPER: Creates random sequence of 32 bits
     private static FingerprintFrame frame(long index, int bits) {
         return new FingerprintFrame(index, bits, Collections.nCopies(32, 1.0));
+    }
+
+
+    @Test
+    void overlappingLookupsRefreshAfterImportAndKeepFrameOrder() {
+        int first = 123456789;
+        int second = Integer.MIN_VALUE;
+        assertTrue(index.lookup(Set.of(first, second)).isEmpty());
+
+        ReferenceItem item = new ReferenceItem(
+                14L, "Cache test", ContentType.JINGLE, "Station", 48L);
+        references.saveWithFingerprints(item, List.of(
+                frame(1, first), frame(2, second), frame(3, first)));
+
+        IndexHit start = new IndexHit(first, 14L, 1L);
+        IndexHit middle = new IndexHit(second, 14L, 2L);
+        IndexHit end = new IndexHit(first, 14L, 3L);
+        assertEquals(List.of(middle), index.lookup(Set.of(second)));
+        assertEquals(List.of(start, middle, end), index.lookup(Set.of(first, second)));
+        assertEquals(List.of(start, end), index.lookup(Set.of(first)));
     }
 
     @Test
