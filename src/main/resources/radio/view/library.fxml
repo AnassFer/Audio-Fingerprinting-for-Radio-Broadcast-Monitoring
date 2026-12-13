@@ -52,6 +52,7 @@
                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/>
             </columnResizePolicy>
             <columns>
+                <TableColumn fx:id="referenceId" text="Item ID" prefWidth="150"/>
                 <TableColumn fx:id="referenceTitle" text="Title" prefWidth="160"/>
                 <TableColumn fx:id="referenceType" text="Content type" prefWidth="100"/>
                 <TableColumn fx:id="referenceOwner" text="Owner" prefWidth="150"/>

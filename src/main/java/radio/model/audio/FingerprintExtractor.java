@@ -15,6 +15,10 @@ public class FingerprintExtractor implements FrameExtractor {
 
     @Override
     public void extract(AudioSource source, Consumer<FingerprintFrame> sink) throws IOException {
+        extractUntil(source, Long.MAX_VALUE, sink);
+    }
+
+    public void extractUntil(AudioSource source, long lastFrame, Consumer<FingerprintFrame> sink) throws IOException {
         Resampler resampler = new Resampler(source, SAMPLE_RATE);
         FrameBuffer frames = new FrameBuffer(resampler, FRAME_SIZE, HOP_SIZE);
         double[] real = new double[FRAME_SIZE];
@@ -22,7 +26,7 @@ public class FingerprintExtractor implements FrameExtractor {
         double[] previousEnergies = null;
         long frameIndex = 0;
 
-        while (frames.readFrame(real)) {
+        while (frameIndex <= lastFrame && frames.readFrame(real)) {
             window.apply(real);
             Arrays.fill(imaginary, 0);
             Radix2FFT.transform(real, imaginary);

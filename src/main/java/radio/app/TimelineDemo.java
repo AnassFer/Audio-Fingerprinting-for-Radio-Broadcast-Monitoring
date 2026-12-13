@@ -32,6 +32,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import radio.controller.EvaluationController;
+import radio.controller.DiscoveryController;
+import radio.controller.ReportsController;
 import radio.controller.LibraryController;
 import radio.controller.TimelineController;
 import radio.infrastructure.DatabaseConfig;
@@ -39,6 +41,11 @@ import radio.infrastructure.DatabaseMigration;
 import radio.infrastructure.JdbcBroadcastRepository;
 import radio.infrastructure.JdbcFingerprintIndex;
 import radio.infrastructure.JdbcReferenceRepository;
+import radio.infrastructure.JdbcReportDao;
+import radio.model.application.DiscoveryWorkflow;
+import radio.model.application.FingerprintInspection;
+import radio.model.features.ReportService;
+import radio.model.features.NoiseEvaluation;
 import radio.model.application.BroadcastScanService;
 import radio.model.application.RadioMonitoringFacade;
 import radio.model.application.ReferenceLibraryService;
@@ -73,6 +80,7 @@ public class TimelineDemo extends Application {
             new DemoClip(12, "Night drive", ContentType.SONG, 8_250, 5_300, 370),
             new DemoClip(22, "Weekend offer", ContentType.ADVERT, 13_900, 3_100, 310));
     private TimelineController timelineController;
+    private LibraryController libraryController;
 
     public static void main(String[] args) {
         launch(args);
@@ -89,6 +97,16 @@ public class TimelineDemo extends Application {
             stage.setTitle("Audio Broadcast Monitor — Sample broadcast");
             stage.setScene(new Scene(createWorkspace(null), 1080, 680));
         }
+        stage.setOnCloseRequest(event -> {
+            if (timelineController != null && timelineController.stopMicrophone()) {
+                event.consume();
+                timelineController.scanningProperty().addListener((p, old, running) -> {
+                    if (!running) {
+                        stage.close();
+                    }
+                });
+            }
+        });
         stage.show();
     }
 
@@ -126,27 +144,34 @@ public class TimelineDemo extends Application {
         var references = new JdbcReferenceRepository(dataSource);
         var extractor = new FingerprintExtractor();
         var library = new ReferenceLibraryService(extractor, references);
-        var facade = new RadioMonitoringFacade(new BroadcastMonitor(extractor, new JdbcFingerprintIndex(dataSource)),
+        var index = new JdbcFingerprintIndex(dataSource);
+        var facade = new RadioMonitoringFacade(new BroadcastMonitor(extractor, index),
                 recording -> new WavAudioSource(recording.audioPath()));
         var scans = new BroadcastScanService(facade, references, new JdbcBroadcastRepository(dataSource));
 
         Path folder = Files.createDirectories(Path.of("target", "demo"));
         Path jingle = folder.resolve("demo-reference.wav");
         Path broadcast = folder.resolve("demo-broadcast.wav");
-        writeDemoReference(jingle);
+        writeDemoReference(jingle, 10, 51);
+        Path unknown = folder.resolve("demo-unknown.wav");
+        writeDemoReference(unknown, 2, 197);
         new TestBroadcastBuilder()
                 .addClip(JINGLE_ID, jingle, 2_048)
                 .addClip(JINGLE_ID, jingle, 16_000)
+                .addClip(43, unknown, 12_544)
+                .addClip(43, unknown, 26_624)
                 .withBackgroundNoise(7, 0.005)
                 .build(broadcast, 30_000);
-        return new DatabaseDemo(library, scans, library.findAll(), jingle, broadcast);
+        return new DatabaseDemo(library, scans, library.findAll(), jingle, broadcast,
+                new ReportService(new JdbcReportDao(dataSource)), new FingerprintInspection(index),
+                new NoiseEvaluation(facade));
     }
 
-    private static void writeDemoReference(Path path) throws IOException {
-        int frames = 10 * SAMPLE_RATE;
+    private static void writeDemoReference(Path path, int seconds, long seed) throws IOException {
+        int frames = seconds * SAMPLE_RATE;
         int noteLength = SAMPLE_RATE / 2;
         int[] notes = {392, 523, 440, 587, 523, 659, 440, 349};
-        var random = new Random(51);
+        var random = new Random(seed);
         var samples = ByteBuffer.allocate(frames * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         for (int index = 0; index < frames; index++) {
             int note = notes[index / noteLength % notes.length];
@@ -166,14 +191,18 @@ public class TimelineDemo extends Application {
     }
 
     private Parent createWorkspace(DatabaseDemo database) throws IOException {
-        TestBroadcast broadcast = createSampleBroadcast();
-        var recording = new Recording(1, broadcast.audioPath(), Instant.EPOCH);
-        List<ExpectedPlay> plays = broadcast.expectedPlays();
-        List<ExpectedPlay> jingles = plays.stream().filter(play -> play.itemId() == JINGLE_ID).toList();
         Parent timeline = loadTimeline();
         Parent library = loadLibrary(database);
-        Parent evaluation = loadEvaluation(createSampleFacade(List.of(jingles.getFirst())), recording, jingles);
+        var evaluationLoader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/evaluation.fxml"));
+        Parent evaluation = evaluationLoader.load();
+        EvaluationController evaluator = evaluationLoader.getController();
         if (database == null) {
+            TestBroadcast broadcast = createSampleBroadcast();
+            var recording = new Recording(1, broadcast.audioPath(), Instant.EPOCH);
+            List<ExpectedPlay> plays = broadcast.expectedPlays();
+            List<ExpectedPlay> jingles = plays.stream().filter(play -> play.itemId() == JINGLE_ID).toList();
+            var sample = createSampleFacade(List.of(jingles.getFirst()));
+            evaluator.setEvaluation(() -> evaluateSample(sample, recording, jingles));
             timelineController.configureScan(createSampleFacade(plays), recording);
             var references = new HashMap<Long, ReferenceItem>();
             for (DemoClip clip : SAMPLE_CLIPS) {
@@ -184,6 +213,10 @@ public class TimelineDemo extends Application {
                     itemId -> Optional.ofNullable(references.get(itemId)), Optional.of(createSampleTrace(plays)));
         } else {
             timelineController.configureDatabaseScan(database.scans(), database.broadcast());
+            var initial = database.references().stream().filter(item -> DEMO_TITLE.equals(item.title())
+                    && DEMO_OWNER.equals(item.owner()) && item.type() == ContentType.JINGLE).findFirst().orElse(null);
+            evaluator.configure(database.evaluation(), database.references(), database.jingle(), initial);
+            libraryController.setOnImported(evaluator::addReference);
         }
 
         var workspace = new BorderPane(timeline);
@@ -214,9 +247,35 @@ public class TimelineDemo extends Application {
         mode.getStyleClass().add("mode-label");
         var spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
+        ToggleButton discoveryButton;
+        ToggleButton reportsButton;
+        if (database == null) {
+            discoveryButton = unavailableView("Repeat Discovery", "⟳");
+            reportsButton = unavailableView("Reports", "▤");
+        } else {
+            var discoveryLoader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/discovery.fxml"));
+            Parent discovery = discoveryLoader.load();
+            DiscoveryController finder = discoveryLoader.getController();
+            finder.configure(new DiscoveryWorkflow(database.library()), libraryController::addReference);
+            timelineController.configureInspection(database.inspector(), finder::useScan, libraryController::savedItems);
+            discoveryButton = navigationButton("Repeat Discovery", "⟳", "discoveryNavigation", navigation);
+            discoveryButton.setOnAction(event -> {
+                discoveryButton.setSelected(true);
+                workspace.setCenter(discovery);
+            });
+            var reportsLoader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/reports.fxml"));
+            Parent reportView = reportsLoader.load();
+            ReportsController reporter = reportsLoader.getController();
+            reporter.configure(database.reports());
+            reportsButton = navigationButton("Reports", "▤", "reportsNavigation", navigation);
+            reportsButton.setOnAction(event -> {
+                reportsButton.setSelected(true);
+                workspace.setCenter(reportView);
+                reporter.refresh();
+            });
+        }
         var sidebar = new VBox(4, title, timelineButton,
-                libraryButton, unavailableView("Repeat Discovery", "⟳"),
-                evaluationButton, unavailableView("Reports", "▤"), spacer, mode);
+                libraryButton, discoveryButton, evaluationButton, reportsButton, spacer, mode);
         sidebar.getStyleClass().add("monitor-navigation");
         workspace.setLeft(sidebar);
         return workspace;
@@ -262,11 +321,12 @@ public class TimelineDemo extends Application {
         return timeline;
     }
 
-    private static Parent loadLibrary(DatabaseDemo database) throws IOException {
+    private Parent loadLibrary(DatabaseDemo database) throws IOException {
         var loader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/library.fxml"));
         Parent library = loader.load();
         if (database != null) {
             LibraryController controller = loader.getController();
+            libraryController = controller;
             controller.setImporter(database.library()::importWav);
             controller.showSavedReferences(database.references());
             boolean alreadyImported = database.references().stream().anyMatch(item ->
@@ -276,15 +336,6 @@ public class TimelineDemo extends Application {
             }
         }
         return library;
-    }
-
-    private static Parent loadEvaluation(RadioMonitoringFacade facade, Recording recording, List<ExpectedPlay> expected)
-            throws IOException {
-        var loader = new FXMLLoader(TimelineDemo.class.getResource("/radio/view/evaluation.fxml"));
-        Parent evaluation = loader.load();
-        EvaluationController controller = loader.getController();
-        controller.setEvaluation(() -> evaluateSample(facade, recording, expected));
-        return evaluation;
     }
 
     private static EvaluationResult evaluateSample(RadioMonitoringFacade facade, Recording recording,
@@ -369,5 +420,6 @@ public class TimelineDemo extends Application {
     private record DemoClip(long itemId, String title, ContentType type, long startMs, long durationMs, int frequency) {}
 
     private record DatabaseDemo(ReferenceLibraryService library, BroadcastScanService scans,
-                                List<ReferenceItem> references, Path jingle, Path broadcast) {}
+                                List<ReferenceItem> references, Path jingle, Path broadcast,
+                                ReportService reports, FingerprintInspection inspector, NoiseEvaluation evaluation) {}
 }

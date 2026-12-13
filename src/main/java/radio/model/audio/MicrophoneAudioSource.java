@@ -72,7 +72,10 @@ public class MicrophoneAudioSource implements AudioSource, Closeable {
     }
 
     @Override
-    public void close() throws IOException {
+    public synchronized void close() throws IOException {
+        if (closed) {
+            return;
+        }
         closed = true;
         stream.close();
     }

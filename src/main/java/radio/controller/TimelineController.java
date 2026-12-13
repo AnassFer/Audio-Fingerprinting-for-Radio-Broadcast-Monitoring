@@ -4,9 +4,14 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -28,6 +33,8 @@ import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -40,6 +47,7 @@ import javafx.scene.input.MouseButton;
 import javafx.stage.FileChooser;
 import radio.model.application.BroadcastScanService;
 import radio.model.application.BroadcastScanService.ScanResult;
+import radio.model.application.FingerprintInspection;
 import radio.model.application.RadioMonitoringFacade;
 import radio.model.domain.BerTrace;
 import radio.model.domain.Detection;
@@ -55,6 +63,15 @@ public class TimelineController implements MonitorListener {
     private final BroadcastPlayer player = new BroadcastPlayer();
     private Recording currentRecording;
     private Path broadcastWav;
+    private Instant broadcastStart;
+    private CompletableFuture<Void> liveStop;
+    private Consumer<ScanResult> completed = result -> {};
+    private Supplier<List<ReferenceItem>> libraryItems = List::of;
+    private Map<Long, ReferenceItem> liveItems = Map.of();
+    @FXML private MenuItem microphone;
+    @FXML private MenuItem inspect;
+    @FXML private MenuItem setStart;
+    @FXML private Button finishLive;
     private Task<Long> playback;
     private PlaybackRange playbackRange;
     private long durationMs;
@@ -116,7 +133,7 @@ public class TimelineController implements MonitorListener {
     @FXML
     private void initialize() {
         elapsedTimeLabel.textProperty().bind(
-                processedMs.map(value -> "Elapsed scan time: " + formatTime(value.longValue())));
+                processedMs.map(value -> "Audio processed: " + formatTime(value.longValue())));
         scanStatusLabel.visibleProperty().bind(scanStatusLabel.textProperty().isNotEmpty());
         scanStatusLabel.managedProperty().bind(scanStatusLabel.visibleProperty());
         playbackStatusLabel.visibleProperty().bind(playbackStatusLabel.textProperty().isNotEmpty());
@@ -194,6 +211,13 @@ public class TimelineController implements MonitorListener {
     }
 
     public void configureDatabaseScan(BroadcastScanService service, Path demoBroadcast) {
+        microphone.setVisible(true);
+        microphone.disableProperty().bind(scanning);
+        microphone.setOnAction(event -> startLive(service));
+        finishLive.setOnAction(event -> stopMicrophone());
+        setStart.setVisible(true);
+        setStart.disableProperty().bind(scanning);
+        setStart.setOnAction(event -> chooseStart());
         chooseBroadcastButton.setManaged(true);
         chooseBroadcastButton.setVisible(true);
         chooseBroadcastButton.disableProperty().bind(scanning);
@@ -204,12 +228,77 @@ public class TimelineController implements MonitorListener {
         setBroadcast(demoBroadcast);
     }
 
+    public void configureInspection(FingerprintInspection inspector, Consumer<ScanResult> completed,
+                                    Supplier<List<ReferenceItem>> libraryItems) {
+        this.completed = completed;
+        this.libraryItems = libraryItems;
+        inspect.setVisible(true);
+        inspect.disableProperty().bind(scanning.or(detectionTable.getSelectionModel().selectedItemProperty().isNull()));
+        inspect.setOnAction(event -> FingerprintDialog.show(scanButton.getScene().getWindow(), inspector,
+                currentRecording.audioPath(), detectionTable.getSelectionModel().getSelectedItem()));
+    }
+
+    private void chooseStart() {
+        var dialog = new TextInputDialog(broadcastStart == null ? Instant.now().toString() : broadcastStart.toString());
+        dialog.initOwner(scanButton.getScene().getWindow());
+        dialog.setTitle("Broadcast start time");
+        dialog.setHeaderText("Start time for the next WAV scan");
+        dialog.setContentText("UTC (example: 2026-12-13T09:00:00Z)");
+        dialog.showAndWait().ifPresent(text -> {
+            try {
+                broadcastStart = Instant.parse(text.strip());
+                scanStatusLabel.setText("Broadcast start: " + broadcastStart);
+            } catch (java.time.format.DateTimeParseException error) {
+                scanStatusLabel.setText("Enter a UTC date and time ending in Z.");
+            }
+        });
+    }
+
+    private void startLive(BroadcastScanService service) {
+        var stop = new CompletableFuture<Void>();
+        liveStop = stop;
+        liveItems = libraryItems.get().stream().collect(Collectors.toMap(ReferenceItem::id, Function.identity()));
+        currentRecording = null;
+        broadcastNameLabel.setText("Microphone");
+        configureTimeline(0, id -> Optional.empty(), Optional.empty());
+        finishLive.setManaged(true);
+        finishLive.setVisible(true);
+        finishLive.setDisable(false);
+        finishLive.setText("Stop microphone");
+        var task = new Task<ScanResult>() {
+            protected ScanResult call() throws IOException {
+                return service.listen(stop, TimelineController.this::onProgress, TimelineController.this::onDetection);
+            }
+        };
+        runScan(task, this::showScan);
+    }
+
+    public boolean stopMicrophone() {
+        if (liveStop == null) {
+            return false;
+        }
+        liveStop.complete(null);
+        finishLive.setDisable(true);
+        finishLive.setText("Finishing…");
+        return true;
+    }
+
+    private void finishCapture() {
+        liveStop = null;
+        finishLive.setManaged(false);
+        finishLive.setVisible(false);
+        if (broadcastWav != null) {
+            broadcastNameLabel.setText(broadcastWav.getFileName().toString());
+        }
+    }
+
     private void chooseBroadcast() {
         var chooser = new FileChooser();
         chooser.setTitle("Choose broadcast WAV");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("WAV audio", "*.wav", "*.WAV"));
         var file = chooser.showOpenDialog(chooseBroadcastButton.getScene().getWindow());
         if (file != null) {
+            broadcastStart = null;
             setBroadcast(file.toPath());
         }
     }
@@ -227,20 +316,25 @@ public class TimelineController implements MonitorListener {
 
     private void scanBroadcast(BroadcastScanService service) {
         Path wav = broadcastWav;
+        Instant start = broadcastStart == null ? Instant.now() : broadcastStart;
         setBroadcast(wav);
         var task = new Task<ScanResult>() {
             @Override
             protected ScanResult call() throws IOException {
-                return service.scan(wav, TimelineController.this::onProgress);
+                return service.scan(wav, start, TimelineController.this::onProgress);
             }
         };
-        runScan(task, result -> {
-            currentRecording = result.recording();
-            configureTimeline(result.durationMs(), id -> Optional.ofNullable(result.references().get(id)),
-                    result.berTrace());
-            processedMs.set(result.durationMs());
-            detections.setAll(result.detections());
-        });
+        runScan(task, this::showScan);
+    }
+
+    private void showScan(ScanResult result) {
+        currentRecording = result.recording();
+        broadcastWav = currentRecording.audioPath();
+        broadcastStart = currentRecording.startedAt();
+        configureTimeline(result.durationMs(), id -> Optional.ofNullable(result.references().get(id)), result.berTrace());
+        processedMs.set(result.durationMs());
+        detections.setAll(result.detections());
+        completed.accept(result);
     }
 
     public void configureTimeline(long durationMs, LongFunction<Optional<ReferenceItem>> references,
@@ -299,11 +393,13 @@ public class TimelineController implements MonitorListener {
 
         scan.setOnSucceeded(event -> {
             onComplete.accept(scan.getValue());
+            finishCapture();
             scanStatusLabel.setText(detections.isEmpty() ? "Scan complete. No matches found." : "Scan complete");
             scanning.set(false);
             updateTransport();
         });
         scan.setOnFailed(event -> {
+            finishCapture();
             Throwable failure = scan.getException();
             String message = failure.getMessage();
             scanStatusLabel.setText("Scan failed. "
@@ -476,7 +572,13 @@ public class TimelineController implements MonitorListener {
 
     @Override
     public void onProgress(long processedMs) {
-        Platform.runLater(() -> this.processedMs.set(processedMs));
+        Platform.runLater(() -> {
+            this.processedMs.set(processedMs);
+            if (liveStop != null && processedMs > 0) {
+                durationLabel.setText("/ " + timecode(processedMs));
+                timelinePlot.configure(processedMs, id -> Optional.ofNullable(liveItems.get(id)), Optional.empty(), false);
+            }
+        });
     }
 
     @Override

@@ -42,6 +42,7 @@ public class LibraryController {
     private final ObjectProperty<Path> selectedWav = new SimpleObjectProperty<>();
     private final BooleanProperty importing = new SimpleBooleanProperty();
     private ReferenceImporter importer = SAMPLE_IMPORTER;
+    private java.util.function.BiConsumer<ReferenceItem, Path> onImported = (item, wav) -> {};
 
     @FXML
     private Button chooseWavButton;
@@ -65,6 +66,7 @@ public class LibraryController {
     private TableView<ReferenceItem> referenceTable;
     @FXML
     private TableColumn<ReferenceItem, String> referenceTitle;
+    @FXML private TableColumn<ReferenceItem, Long> referenceId;
     @FXML
     private TableColumn<ReferenceItem, String> referenceType;
     @FXML
@@ -102,6 +104,7 @@ public class LibraryController {
         importProgress.visibleProperty().bind(importing);
         importProgress.managedProperty().bind(importing);
         referenceTitle.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().title()));
+        referenceId.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().id()));
         referenceType.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(
                 contentTypeBox.getConverter().toString(cell.getValue().type())));
         referenceOwner.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().owner()));
@@ -111,6 +114,19 @@ public class LibraryController {
 
     public void setImporter(ReferenceImporter importer) {
         this.importer = Objects.requireNonNull(importer);
+    }
+
+    public void setOnImported(java.util.function.BiConsumer<ReferenceItem, Path> action) {
+        onImported = action;
+    }
+
+    public void addReference(ReferenceItem item) {
+        referenceTable.getItems().add(item);
+        onImported.accept(item, null);
+    }
+
+    public List<ReferenceItem> savedItems() {
+        return List.copyOf(referenceTable.getItems());
     }
 
     public void showSavedReferences(List<ReferenceItem> items) {
@@ -149,6 +165,7 @@ public class LibraryController {
         task.setOnSucceeded(event -> {
             if (task.getValue() != null) {
                 referenceTable.getItems().add(task.getValue());
+                onImported.accept(task.getValue(), wav);
             }
             selectedWav.set(null);
             fileNameLabel.setText("No WAV selected");

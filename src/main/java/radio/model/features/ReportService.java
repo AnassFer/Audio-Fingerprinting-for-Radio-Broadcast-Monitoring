@@ -101,78 +101,69 @@ public class ReportService {
     }
 
     public void exportDailyPlayCounts(Path file) throws IOException {
+        exportDailyPlayCounts(file, CsvDelimiter.COMMA);
+    }
 
+    public void exportDailyPlayCounts(Path file, CsvDelimiter delimiter) throws IOException {
         List<DailyPlayCount> reports = getDailyPlayCounts();
 
         try (BufferedWriter writer = Files.newBufferedWriter(file)) {
-
-            writer.write("item_id,play_date,play_count");
-            writer.newLine();
-
+            writeRow(writer, delimiter, "item_id", "play_date", "play_count");
             for (DailyPlayCount report : reports) {
-
-                writer.write(
-                        report.itemId() + "," +
-                                report.playDate() + "," +
-                                report.playCount()
-                );
-
-                writer.newLine();
+                writeRow(writer, delimiter, Long.toString(report.itemId()),
+                        report.playDate().toString(), Long.toString(report.playCount()));
             }
         }
     }
 
     public void exportOwnerAirtime(Path file) throws IOException {
+        exportOwnerAirtime(file, CsvDelimiter.COMMA);
+    }
 
+    public void exportOwnerAirtime(Path file, CsvDelimiter delimiter) throws IOException {
         List<OwnerAirtime> reports = getOwnerAirtime();
 
         try (BufferedWriter writer = Files.newBufferedWriter(file)) {
-
-            writer.write("owner,total_airtime_ms");
-            writer.newLine();
-
+            writeRow(writer, delimiter, "owner", "total_airtime_ms");
             for (OwnerAirtime report : reports) {
-
-                writer.write(
-                        escapeCsv(report.owner()) + "," +
-                                report.totalAirtimeMs()
-                );
-
-                writer.newLine();
+                writeRow(writer, delimiter, escapeCsv(report.owner()), Long.toString(report.totalAirtimeMs()));
             }
         }
     }
 
     public void exportMissedAdverts(Path file) throws IOException {
+        exportMissedAdverts(file, CsvDelimiter.COMMA);
+    }
 
+    public void exportMissedAdverts(Path file, CsvDelimiter delimiter) throws IOException {
         List<MissedAdvert> reports = getMissedAdverts();
 
         try (BufferedWriter writer = Files.newBufferedWriter(file)) {
-
-            writer.write("schedule_id,item_id,title,owner,scheduled_at");
-            writer.newLine();
-
+            writeRow(writer, delimiter, "schedule_id", "item_id", "title", "owner", "scheduled_at");
             for (MissedAdvert report : reports) {
-
-                writer.write(
-                        report.scheduleId() + "," +
-                                report.itemId() + "," +
-                                escapeCsv(report.title()) + "," +
-                                escapeCsv(report.owner()) + "," +
-                                report.scheduledAt()
-                );
-
-                writer.newLine();
+                writeRow(writer, delimiter, Long.toString(report.scheduleId()), Long.toString(report.itemId()),
+                        escapeCsv(report.title()), escapeCsv(report.owner()), report.scheduledAt().toString());
             }
         }
     }
 
-
-    //================================
-    //        HELPER
-    //================================
+    private void writeRow(BufferedWriter writer, CsvDelimiter delimiter, String... fields) throws IOException {
+        writer.write(String.join(delimiter.separator, fields));
+        writer.newLine();
+    }
 
     private String escapeCsv(String value) {
         return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+
+    public enum CsvDelimiter {
+        COMMA(","),
+        SEMICOLON(";");
+
+        private final String separator;
+
+        CsvDelimiter(String separator) {
+            this.separator = separator;
+        }
     }
 }

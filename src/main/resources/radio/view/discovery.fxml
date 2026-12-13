@@ -1,3 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="radio.controller.DiscoveryController"/>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="radio.controller.DiscoveryController" styleClass="workspace" spacing="10">
+    <Label text="Repeat discovery" styleClass="page-title"/>
+    <VBox fx:id="controls" spacing="10">
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Button fx:id="find" disable="true" text="Find repeats" onAction="#findRepeats" styleClass="primary-action"/>
+            <Label fx:id="source" text="Scan a broadcast in Streaming Monitor first." styleClass="muted-text"/>
+        </HBox>
+        <HBox spacing="16">
+            <VBox spacing="6">
+                <Label text="Fingerprint similarity" styleClass="source-label"/>
+                <Canvas fx:id="heatmap" width="230" height="230"/>
+                <Label fx:id="mapRange" styleClass="muted-text"/>
+                <Label text="Lighter cells share more bits." styleClass="muted-text"/>
+            </VBox>
+            <VBox spacing="8">
+                <Label text="Repeat group and occurrence" styleClass="source-label"/>
+                <ComboBox fx:id="groups" promptText="Repeat group"/>
+                <ComboBox fx:id="occurrences" promptText="Time interval"/>
+                <TextField fx:id="title" promptText="Reference title"/>
+                <TextField fx:id="owner" promptText="Owner"/>
+                <ComboBox fx:id="type"/>
+                <Button fx:id="save" text="Add to reference library" onAction="#importRepeat" styleClass="primary-action"/>
+            </VBox>
+        </HBox>
+    </VBox>
+    <Label fx:id="status" wrapText="true" styleClass="status-text"/>
+</VBox>

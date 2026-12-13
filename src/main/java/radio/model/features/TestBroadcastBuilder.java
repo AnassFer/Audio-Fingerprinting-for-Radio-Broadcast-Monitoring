@@ -26,6 +26,12 @@ public class TestBroadcastBuilder {
     private final List<ClipPlacement> placements = new ArrayList<>();
     private long noiseSeed;
     private int noisePeak;
+    private Path speech;
+
+    public TestBroadcastBuilder withSpeech(Path wav) {
+        speech = wav;
+        return this;
+    }
 
     public TestBroadcastBuilder addClip(long itemId, Path wavPath, long startMs) {
         return addClip(itemId, wavPath, startMs, 1.0);
@@ -59,6 +65,12 @@ public class TestBroadcastBuilder {
         byte[] audio = new byte[(int) durationMs * BYTES_PER_MS];
         ByteBuffer broadcast = ByteBuffer.wrap(audio).order(ByteOrder.LITTLE_ENDIAN);
         addBackgroundNoise(broadcast);
+        if (speech != null) {
+            byte[] bed = readClip(speech);
+            for (long offset = 0; offset < audio.length; offset += bed.length) {
+                mix(broadcast, bed, (int) offset, 0.25);
+            }
+        }
         List<ExpectedPlay> expectedPlays = new ArrayList<>();
 
         for (ClipPlacement placement : placements) {
@@ -110,7 +122,7 @@ public class TestBroadcastBuilder {
 
     private static void mix(ByteBuffer broadcast, byte[] clip, int offset, double gain) {
         ByteBuffer samples = ByteBuffer.wrap(clip).order(ByteOrder.LITTLE_ENDIAN);
-        for (int position = offset; samples.hasRemaining(); position += Short.BYTES) {
+        for (int position = offset; samples.hasRemaining() && position < broadcast.capacity(); position += Short.BYTES) {
             long sum = Math.round(broadcast.getShort(position) + samples.getShort() * gain);
             broadcast.putShort(position, (short) Math.clamp(sum, Short.MIN_VALUE, Short.MAX_VALUE));
         }

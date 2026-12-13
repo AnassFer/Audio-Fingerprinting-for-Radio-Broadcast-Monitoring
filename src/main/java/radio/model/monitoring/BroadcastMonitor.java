@@ -15,7 +15,7 @@ public class BroadcastMonitor implements RecordingScanner {
 
     private static final int PROGRESS_INTERVAL_FRAMES = 16;
     private static final int BER_INTERVAL_FRAMES = 16;
-    private static final int DEFAULT_BLOCK_SIZE = 64;
+    public static final int DEFAULT_BLOCK_SIZE = 64;
     private static final int DEFAULT_BITS_TO_TRY = 6;
     private static final double DEFAULT_MAX_BIT_ERROR_RATE = 0.24;
     private static final long DEFAULT_MAX_GAP_FRAMES = 4;
@@ -28,9 +28,13 @@ public class BroadcastMonitor implements RecordingScanner {
     private final int alignmentToleranceFrames;
 
     public BroadcastMonitor(FrameExtractor extractor, FingerprintIndex index) {
-        this(extractor, new FingerprintMatcher(Objects.requireNonNull(index),
-                new LeastReliableBitCandidates(DEFAULT_BITS_TO_TRY, true), DEFAULT_MAX_BIT_ERROR_RATE),
+        this(extractor, defaultMatcher(index),
                 DEFAULT_BLOCK_SIZE, DEFAULT_MAX_GAP_FRAMES, DEFAULT_ALIGNMENT_TOLERANCE_FRAMES);
+    }
+
+    public static FingerprintMatcher defaultMatcher(FingerprintIndex index) {
+        return new FingerprintMatcher(Objects.requireNonNull(index),
+                new LeastReliableBitCandidates(DEFAULT_BITS_TO_TRY, true), DEFAULT_MAX_BIT_ERROR_RATE);
     }
 
     public BroadcastMonitor(
